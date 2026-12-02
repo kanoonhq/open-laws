@@ -4,7 +4,8 @@ Open Laws India — v0.4.0 Dataset Build
 Reads the frozen v0.1.1 tables from --input-dir and the India Code mirror's
 metadata and text records from --mirror-dir (never a PDF), runs the enrichment stages
 (scripts/enrich/) and writes the 4 parquet tables, one parquet file per derived
-table in scripts/enrich/registry.py, the nested jsonl.gz archive
+table in scripts/enrich/registry.py (a partitionable one over --max-file-bytes,
+default 50 MB, as one file per part), the nested jsonl.gz archive
 and manifest.json into --output-dir. The output is byte-deterministic for a
 given input and --timestamp.
 
@@ -26,6 +27,7 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +41,7 @@ from enrich import acts as acts_stage
 from enrich import footnotes as footnotes_stage
 from enrich import mappings as mappings_stage
 from enrich.registry import DERIVED_TABLES
-from table_files import ACTS, ARCHIVE, FOOTNOTES, MAPPINGS, SECTIONS, VERSION
+from table_files import ACTS, ARCHIVE, FOOTNOTES, MAPPINGS, MAX_FILE_BYTES, SECTIONS, VERSION, partition_dir
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,6 +77,7 @@ OUTPUT_SCHEMAS = {
     MAPPINGS: pa.schema([*V011_SCHEMAS[MAPPINGS], *mappings_stage.FIELDS]),
     **{derived.file: derived.schema for derived in DERIVED_TABLES},
 }
+PARTITIONS = {derived.file: derived.partition for derived in DERIVED_TABLES if derived.partition}
 # Fixed writer options: the same rows always give the same bytes.
 PARQUET_OPTIONS: dict[str, Any] = {
     "compression": "zstd",
@@ -143,6 +146,29 @@ def write_parquet(rows: Rows, schema: pa.Schema, path: Path) -> None:
     pq.write_table(pa.Table.from_pylist(rows, schema=schema), path, **PARQUET_OPTIONS)
 
 
+def write_table(name: str, rows: Rows, output_dir: Path, max_file_bytes: int) -> dict[str, int]:
+    """Write one output table; returns {written file (relative): rows}. A
+    partitionable table whose file exceeds max_file_bytes is written as one
+    file per part instead, {stem}/{part}.parquet, rows kept in table order."""
+    path, parts_dir = output_dir / name, output_dir / partition_dir(name)
+    if parts_dir.exists():  # parts of an earlier build
+        shutil.rmtree(parts_dir)
+    write_parquet(rows, OUTPUT_SCHEMAS[name], path)
+    partition = PARTITIONS.get(name)
+    if partition is None or path.stat().st_size <= max_file_bytes:
+        return {name: len(rows)}
+    path.unlink()
+    parts: dict[str, Rows] = {}
+    for row in rows:
+        parts.setdefault(partition(row), []).append(row)
+    parts_dir.mkdir()
+    written = {}
+    for part, part_rows in sorted(parts.items()):
+        write_parquet(part_rows, OUTPUT_SCHEMAS[name], parts_dir / f"{part}.parquet")
+        written[f"{parts_dir.name}/{part}.parquet"] = len(part_rows)
+    return written
+
+
 def write_archive(tables: dict[str, Rows], path: Path) -> None:
     """One line per Act, with its sections and footnotes nested in table order."""
     nested: dict[str, dict[str, Rows]] = {a["act_id"]: {"sections": [], "footnotes": []}
@@ -166,9 +192,9 @@ def file_entry(path: Path, rows: int) -> dict[str, Any]:
 
 
 def build_manifest(tables: dict[str, Rows], coverage: Coverage, output_dir: Path,
-                   timestamp: str) -> dict[str, Any]:
+                   timestamp: str, written: dict[str, int]) -> dict[str, Any]:
     years = [int(a["act_id"][1:5]) for a in tables[ACTS]]
-    files = {name: file_entry(output_dir / name, len(tables[name])) for name in OUTPUT_SCHEMAS}
+    files = {name: file_entry(output_dir / name, rows) for name, rows in written.items()}
     files[ARCHIVE] = file_entry(output_dir / ARCHIVE, len(tables[ACTS]))
     return {
         "total_acts": len(tables[ACTS]),
@@ -185,16 +211,18 @@ def build_manifest(tables: dict[str, Rows], coverage: Coverage, output_dir: Path
     }
 
 
-def build(input_dir: Path, output_dir: Path, timestamp: str, mirror_dir: Path) -> dict[str, Any]:
+def build(input_dir: Path, output_dir: Path, timestamp: str, mirror_dir: Path,
+          max_file_bytes: int = MAX_FILE_BYTES) -> dict[str, Any]:
     """Build every output file into output_dir; returns the manifest."""
     if input_dir.resolve() == output_dir.resolve():
         raise ValueError("--output-dir must differ from --input-dir (inputs are frozen)")
     tables, coverage = run_stages({**read_inputs(input_dir), **read_mirror(mirror_dir)}, timestamp)
     output_dir.mkdir(parents=True, exist_ok=True)
-    for name, schema in OUTPUT_SCHEMAS.items():
-        write_parquet(tables[name], schema, output_dir / name)
+    written: dict[str, int] = {}
+    for name in OUTPUT_SCHEMAS:
+        written.update(write_table(name, tables[name], output_dir, max_file_bytes))
     write_archive(tables, output_dir / ARCHIVE)
-    manifest = build_manifest(tables, coverage, output_dir, timestamp)
+    manifest = build_manifest(tables, coverage, output_dir, timestamp, written)
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return manifest
@@ -220,10 +248,12 @@ def main() -> int:
     parser.add_argument("--mirror-dir", type=Path, default=ROOT / ".cache" / "mirror",
                         help="India Code mirror: meta/*.jsonl and texts/{sha256}.json (required)")
     parser.add_argument("--timestamp", help="ISO 8601 export_timestamp (fixes the output bytes)")
+    parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES,
+                        help="partition a partitionable table whose file exceeds this size (default 50 MB)")
     args = parser.parse_args()
     timestamp = args.timestamp or default_timestamp(args.input_dir)
     datetime.fromisoformat(timestamp)  # reject a malformed --timestamp early
-    manifest = build(args.input_dir, args.output_dir, timestamp, args.mirror_dir)
+    manifest = build(args.input_dir, args.output_dir, timestamp, args.mirror_dir, args.max_file_bytes)
     print(f"✅ Built {VERSION} into {args.output_dir}: {manifest['total_acts']:,} Acts, "
           f"{manifest['total_sections']:,} sections, {manifest['total_footnotes']:,} footnotes, "
           f"{manifest['total_mappings']:,} mappings")

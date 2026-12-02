@@ -8,6 +8,7 @@ from enrich import events as events_stage
 from enrich import judicial_events as judicial_events_stage
 from enrich import jurisdictions as jurisdictions_stage
 from enrich import section_versions as section_versions_stage
+from enrich import state_act_sections as state_act_sections_stage
 from enrich import state_acts as state_acts_stage
 from enrich import state_amendments as state_amendments_stage
 
@@ -19,4 +20,5 @@ DERIVED_TABLES: list[DerivedTable] = [
     section_versions_stage.TABLE,
     state_acts_stage.DOCUMENTS_TABLE,
     state_acts_stage.WORKS_TABLE,
+    state_act_sections_stage.TABLE,
 ]

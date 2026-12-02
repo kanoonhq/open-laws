@@ -61,12 +61,12 @@ def write_input_dir(tables: dict[str, Rows], input_dir: Path) -> Path:
 
 def run_build(
     input_dir: Path, output_dir: Path, timestamp: str = FIXED_TIMESTAMP,
-    mirror_dir: Path = MIRROR_DIR, check: bool = True,
+    mirror_dir: Path = MIRROR_DIR, check: bool = True, extra_args: list[str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run the build CLI; raises on a non-zero exit unless check is False."""
     return subprocess.run(
         [sys.executable, str(BUILD), "--input-dir", str(input_dir), "--output-dir", str(output_dir),
-         "--mirror-dir", str(mirror_dir), "--timestamp", timestamp],
+         "--mirror-dir", str(mirror_dir), "--timestamp", timestamp, *(extra_args or [])],
         check=check, capture_output=True, text=True,
     )
 

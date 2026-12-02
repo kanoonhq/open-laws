@@ -54,7 +54,10 @@ class DerivedTable:
     coverage(rows) gives the table's manifest coverage from its own rows, so
     the validator can recompute it; its keys must not clash with other stages.
     since is the first dataset version that ships the table: the validator
-    requires it in the manifest from that version on.
+    requires it in the manifest from that version on. partition, when given,
+    names a row's part (e.g. its jurisdiction code): a file over the build's
+    size limit (spec #20 Size: 50 MB) is written as {stem}/{part}.parquet
+    instead, one file per part (table_files.table_files lists them).
     """
 
     file: str  # output parquet file name, e.g. amendment_events.parquet
@@ -63,6 +66,7 @@ class DerivedTable:
     build: Callable[[Mapping[str, Rows]], Rows]
     coverage: Callable[[Rows], Coverage]
     since: tuple[int, int, int] = (0, 3, 0)
+    partition: Callable[[Row], str] | None = None
 
 
 def unique_ids(bases: Iterable[str]) -> list[str]:

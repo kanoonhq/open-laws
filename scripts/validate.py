@@ -18,7 +18,11 @@ event (unless it follows a slice whose wording is unavailable), each
 amendment event has a footnote or is a repeal, no slice is in force after a strike-down or during a
 stay (until stay_lifted), and every act_id, central_act_id, section,
 jurisdiction code, succession link and ISO alias resolves. v0.2.0 data skips
-these checks.
+these checks. State Act section rows (v0.4.0) must belong to a known document
+and its work, cover every extracted document (and no other) with ordinals
+1..n, and agree with the documents' segmentation and section_count. A
+partitioned table ({stem}/{part}.parquet in the manifest) is read from all
+its parts.
 
 Usage:
   pip install -r requirements.txt
@@ -46,11 +50,13 @@ from enrich import judicial_events as judicial_events_stage
 from enrich import jurisdictions as jurisdictions_stage
 from enrich import mappings as mappings_stage
 from enrich import section_versions as section_versions_stage
+from enrich import state_act_sections as state_act_sections_stage
+from enrich import state_acts as state_acts_stage
 from enrich import state_amendments as state_amendments_stage
 from enrich.dates import calendar_date
 from enrich.registry import DERIVED_TABLES
 from jsonschema import Draft202012Validator
-from table_files import ACTS, FOOTNOTES, MAPPINGS, SECTIONS
+from table_files import ACTS, FOOTNOTES, MAPPINGS, SECTIONS, table_files
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
@@ -149,7 +155,7 @@ def check_v030_layout(manifest: dict[str, Any]) -> list[str]:
     """A v0.3.0 or later manifest promises every derived table its version ships."""
     version = version_of(manifest)
     return [f"manifest.json is missing v{'.'.join(map(str, d.since))} file {d.file}"
-            for d in DERIVED_TABLES if d.since <= version and d.file not in manifest["files"]]
+            for d in DERIVED_TABLES if d.since <= version and not table_files(manifest["files"], d.file)]
 
 
 def check_v020_layout(manifest: dict[str, Any], columns: dict[str, list[str]]) -> list[str]:
@@ -467,6 +473,49 @@ def check_time_layer(tables: dict[str, Rows]) -> list[str]:
     return errors
 
 
+def state_section_errors(tables: dict[str, Rows]) -> list[str]:
+    """Every section row's document exists and shares its work; every
+    extracted document has rows (ordinals 1..n: one document row, or an
+    optional preamble and its sections), no other document has any; each
+    document's segmentation and section_count, and each work's section_count
+    (its most-segmented document's), agree with the rows."""
+    documents = {d["document_id"]: d for d in tables[state_acts_stage.DOCUMENTS_FILE]}
+    rows: dict[str, Rows] = defaultdict(list)
+    bad = []
+    for s in tables[state_act_sections_stage.FILE]:
+        if (d := documents.get(s["document_id"])) is None:
+            bad.append(f"{s['id']}: document_id {s['document_id']} is not a document")
+            continue
+        if s["work_id"] != d["work_id"]:
+            bad.append(f"{s['id']}: work_id {s['work_id']} is not its document's {d['work_id']}")
+        rows[s["document_id"]].append(s)
+    most_sections: dict[str, int] = defaultdict(int)
+    for document_id, d in documents.items():
+        doc_rows = sorted(rows.get(document_id, []), key=lambda s: s["ordinal"])
+        most_sections[d["work_id"]] = max(most_sections[d["work_id"]], d["section_count"])
+        if (d["text_status"] == "extracted") != bool(doc_rows):
+            bad.append(f"{document_id}: text_status {d['text_status']} but {len(doc_rows)} section rows")
+            continue
+        if not doc_rows:
+            continue
+        if (ordinals := [s["ordinal"] for s in doc_rows]) != list(range(1, len(doc_rows) + 1)):
+            bad.append(f"{document_id}: section row ordinals are {ordinals}, not 1..{len(doc_rows)}")
+        units = [s["structural_unit"] for s in doc_rows]
+        sections = units.count("section")
+        expected = ["document"] if not sections else ["preamble"] * (units[0] == "preamble") + ["section"] * sections
+        if units != expected:
+            bad.append(f"{document_id}: structural units {units} are neither one document row "
+                       "nor a preamble and sections")
+        if (d["segmentation"], d["section_count"]) != ("segmented" if sections else "unsegmented", sections):
+            bad.append(f"{document_id}: segmentation {d['segmentation']}, section_count {d['section_count']} "
+                       f"but {sections} section rows")
+    for w in tables[state_acts_stage.WORKS_FILE]:
+        if w["section_count"] != most_sections[w["work_id"]]:
+            bad.append(f"{w['work_id']}: section_count {w['section_count']} but its most-segmented document "
+                       f"has {most_sections[w['work_id']]}")
+    return bad
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate the Open Laws India dataset.")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
@@ -501,14 +550,19 @@ def main() -> int:
         errors += check_v030_layout(manifest)
     if not errors:
         # Derived tables are checked when the manifest lists them (v0.2.0 data has none).
-        names = [*TABLES, *(d.file for d in DERIVED_TABLES if d.file in manifest["files"])]
-        tables = {name: pq.read_table(data_dir / name).to_pylist() for name in names}
+        # A partitioned table is read from all its parts, in part order.
+        names = [*TABLES, *(d.file for d in DERIVED_TABLES if table_files(manifest["files"], d.file))]
+        tables = {name: [row for file in table_files(manifest["files"], name)
+                         for row in pq.read_table(data_dir / file).to_pylist()] for name in names}
         print()
         errors += check_schemas(tables, v020)
         errors += check_references(tables)
         errors += check_invariants(tables, v020)
         if v030:
             errors += check_time_layer(tables)
+        if state_act_sections_stage.FILE in tables:
+            errors += report("State Act section rows hold each extracted document's text once, "
+                             "consistent with its segmentation", state_section_errors(tables))
         if v020:
             errors += check_coverage(manifest, tables)
 

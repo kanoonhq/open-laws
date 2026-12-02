@@ -34,6 +34,7 @@ from crawlers.mirror import is_state, mirror_url, pdf_sha256
 
 from enrich import CURATED_DIR, MIRROR_RECORDS, MIRROR_TEXTS, Coverage, DerivedTable, Row, Rows, unique_ids
 from enrich import jurisdictions as jurisdictions_stage
+from enrich import segment as segmenter
 from enrich.dates import calendar_date, iso_date
 
 WORKS_FILE = "indian_state_acts.parquet"
@@ -61,13 +62,13 @@ WORKS_SCHEMA = pa.schema([
     ("work_id", STRING), ("jurisdiction", STRING), ("enacting_jurisdiction", STRING), ("location", STRING),
     ("doc_type", STRING), ("act_year", INT32), ("act_number", STRING), ("title", STRING),
     ("long_title", STRING), ("department", STRING), ("enactment_date", STRING), ("enforcement_date", STRING),
-    ("document_count", INT32), ("text_status", STRING), *PROVENANCE,
+    ("document_count", INT32), ("text_status", STRING), ("section_count", INT32), *PROVENANCE,
 ])
 DOCUMENTS_SCHEMA = pa.schema([
     ("document_id", STRING), ("work_id", STRING), ("jurisdiction", STRING), ("dspace_item", INT32),
     ("title", STRING), ("record_count", INT32), ("pages", INT32), ("producer", STRING), ("creator", STRING),
     ("extractor", STRING), ("text_source", STRING), ("text_status", STRING), ("language", STRING),
-    ("is_art_348_translation", BOOL), *PROVENANCE,
+    ("is_art_348_translation", BOOL), ("segmentation", STRING), ("section_count", INT32), *PROVENANCE,
 ])
 
 
@@ -192,6 +193,15 @@ def classify_text(record: Row | None) -> Row:
             "is_art_348_translation": bool(text and ART_348.search(text))}
 
 
+def segmentation(text: str | None, text_status: str) -> Row:
+    """segmentation (segmented, unsegmented; None without extracted text)
+    and section_count of a document: its rows in indian_state_act_sections."""
+    if text_status != "extracted":
+        return {"segmentation": None, "section_count": 0}
+    count = sum(s.unit == "section" for s in segmenter.segment(text or ""))
+    return {"segmentation": "segmented" if count else "unsegmented", "section_count": count}
+
+
 def provenance(record: Row) -> Row:
     sha = pdf_sha256(record.get("gcs_link"))
     if sha is None:
@@ -211,6 +221,7 @@ def build_documents(tables: Mapping[str, Rows]) -> Rows:
         ids = unique_ids(f"{work_id}/doc/{item}" for item, _ in documents)
         for document_id, ((item, sha), same) in zip(ids, documents.items(), strict=True):
             text = texts.get(sha)
+            classified = classify_text(text)
             rows.append({
                 "document_id": document_id, "work_id": work_id, "jurisdiction": code, "dspace_item": item,
                 "title": same[0]["metadata"]["Short Title"], "record_count": len(same),
@@ -218,7 +229,8 @@ def build_documents(tables: Mapping[str, Rows]) -> Rows:
                 "producer": text.get("producer") if text else None,
                 "creator": text.get("creator") if text else None,
                 "extractor": text.get("extractor") if text else None,
-                **classify_text(text), **provenance(same[0]),
+                **classified, **segmentation(text and text.get("text"), classified["text_status"]),
+                **provenance(same[0]),
             })
     return rows
 
@@ -227,8 +239,11 @@ def build_works(tables: Mapping[str, Rows]) -> Rows:
     by_code = {j["code"]: j for j in tables[jurisdictions_stage.FILE]}
     locations = load_locations(tables[jurisdictions_stage.FILE])
     statuses: dict[str, list[str]] = {}
+    section_counts: dict[str, int] = {}
     for d in tables[DOCUMENTS_FILE]:
         statuses.setdefault(d["work_id"], []).append(d["text_status"])
+        # A work's documents are versions of it (re-uploads, consolidations), not parts: its most-segmented one counts.
+        section_counts[d["work_id"]] = max(section_counts.get(d["work_id"], 0), d["section_count"])
     rows = []
     for work_id, code, records in state_works(tables):
         m = records[0]["metadata"]
@@ -243,6 +258,7 @@ def build_works(tables: Mapping[str, Rows]) -> Rows:
             "enforcement_date": parse_date(m.get("Enforcement Date")),
             "document_count": len(work_statuses),
             "text_status": min(work_statuses, key=TEXT_STATUSES.index, default="no_document"),
+            "section_count": section_counts.get(work_id, 0),
             **provenance(records[0]),
         })
     return rows

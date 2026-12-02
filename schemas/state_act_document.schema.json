@@ -5,7 +5,7 @@
   "type": "object",
   "required": [
     "document_id", "work_id", "jurisdiction", "dspace_item", "title", "record_count", "pages", "producer",
-    "creator", "extractor", "text_source", "text_status", "language", "is_art_348_translation",
+    "creator", "extractor", "text_source", "text_status", "language", "is_art_348_translation", "segmentation", "section_count",
     "source_url", "pdf_url", "mirror_url", "source_sha256"
   ],
   "additionalProperties": false,
@@ -36,6 +36,11 @@
       "description": "From letter counts of extracted text: en (Latin >= 90%), hi (Devanagari >= 90%), else mixed; null unless text_status is extracted"
     },
     "is_art_348_translation": {"type": "boolean", "description": "The text contains \"clause (3) of article 348\": an authorised English translation under Art. 348(3)"},
+    "segmentation": {
+      "type": ["string", "null"], "enum": ["segmented", "unsegmented", null],
+      "description": "segmented when the chain of section heads passes the confidence gate (starts at section 1, at least 2 sections, at least 60% of the text from the first head); unsegmented: the text is one document row of indian_state_act_sections; null unless text_status is extracted"
+    },
+    "section_count": {"type": "integer", "minimum": 0, "description": "The document's section rows in indian_state_act_sections (0 unless segmented)"},
     "source_url": {"type": "string", "pattern": "^https://www\\.indiacode\\.nic\\.in/handle/123456789/[0-9]+$", "description": "India Code handle of the DSpace item"},
     "pdf_url": {"type": "string", "description": "India Code bitstream URL of the PDF"},
     "mirror_url": {"type": "string", "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path)"},
