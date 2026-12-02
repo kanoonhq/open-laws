@@ -9,7 +9,9 @@ portal:
   session before each retry;
 - an honest User-Agent naming the project repo. A browser User-Agent is
   refused, never spoofed.
-Redirects are not followed: a 3xx is returned (and cached) as it is.
+Redirects are not followed: a 3xx is returned (and cached) as it is. A URL is
+sent exactly as given (a signed query must keep its order) but cached under its
+normalised form.
 The clock and RNG are injectable, so tests run without real sleeps.
 """
 
@@ -26,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urldefrag, urlencode, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 from crawlers import warc
@@ -146,13 +148,13 @@ class PoliteClient:
     def get(self, url: str) -> Response:
         """The response for url: from the cache, else from the network under
         the politeness policy. Raises RobotsDisallowed or RetryExhausted."""
-        url = normalise_url(url)
+        wire, url = urldefrag(url).url, normalise_url(url)  # sent as given, keyed normalised
         if (cached := self._from_cache(url)) is not None:
             return cached
         if not self._robots(url).can_fetch(self.user_agent, url):
             raise RobotsDisallowed(url)
         # Fetching robots.txt may have just cached url itself.
-        return self._from_cache(url) or self._fetch(url)
+        return self._from_cache(url) or self._fetch(url, wire)
 
     # --- cache -----------------------------------------------------------------
 
@@ -223,7 +225,8 @@ class PoliteClient:
                     self.clock.sleep(wait)
             host.last_start = self.clock.monotonic()
 
-    def _fetch(self, url: str) -> Response:
+    def _fetch(self, url: str, wire: str | None = None) -> Response:
+        """Fetch wire (default url) and record it under url, its normalised form."""
         host = self._host(url)
         failure = ""
         for pause in (*self.backoff, None):
@@ -231,7 +234,7 @@ class PoliteClient:
             with host.slots:
                 self._pace(host)
                 try:
-                    status, reason, headers, body = self._send(url)
+                    status, reason, headers, body = self._send(wire or url)
                 except (urllib.error.URLError, OSError) as exc:
                     failure = f"no response ({exc})"
                 else:
