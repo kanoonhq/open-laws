@@ -20,8 +20,11 @@ stay (until stay_lifted), and every act_id, central_act_id, section,
 jurisdiction code, succession link and ISO alias resolves. v0.2.0 data skips
 these checks. State Act section rows (v0.4.0) must belong to a known document
 and its work, cover every extracted document (and no other) with ordinals
-1..n, and agree with the documents' segmentation and section_count. A
-partitioned table ({stem}/{part}.parquet in the manifest) is read from all
+1..n, and agree with the documents' segmentation and section_count. A v0.4.0
+or later manifest also requires unique State work, document, section and
+subordinate IDs, every document's work, every jurisdiction code, mirror_url
+agreeing with source_sha256, and every subordinate item's parent (State work
+or Central Act) to resolve. A partitioned table ({stem}/{part}.parquet in the manifest) is read from all
 its parts.
 
 Usage:
@@ -42,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 import pyarrow.parquet as pq
+from crawlers.mirror import mirror_url
 from enrich import Rows
 from enrich import acts as acts_stage
 from enrich import events as events_stage
@@ -53,6 +57,7 @@ from enrich import section_versions as section_versions_stage
 from enrich import state_act_sections as state_act_sections_stage
 from enrich import state_acts as state_acts_stage
 from enrich import state_amendments as state_amendments_stage
+from enrich import subordinate_legislation as subordinate_stage
 from enrich.dates import calendar_date
 from enrich.registry import DERIVED_TABLES
 from jsonschema import Draft202012Validator
@@ -88,6 +93,8 @@ V020_COLUMNS = {
 V020_MANIFEST_KEYS = ("coverage",)
 # The time layer (every table in DERIVED_TABLES) is required from v0.3.0.
 V030 = (0, 3, 0)
+# The State Act and subordinate tables (spec #20) are required from v0.4.0.
+V040 = (0, 4, 0)
 MAX_ERRORS_PER_CHECK = 5
 # Parquet file -> (row label column, date columns), checked for v0.2.0 data.
 DATE_COLUMNS = {
@@ -149,6 +156,11 @@ def is_v020(manifest: dict[str, Any]) -> bool:
 def is_v030(manifest: dict[str, Any]) -> bool:
     """True when the manifest version is v0.3.0 or later: the time layer is required."""
     return version_of(manifest) >= V030
+
+
+def is_v040(manifest: dict[str, Any]) -> bool:
+    """True when the manifest version is v0.4.0 or later: the State Act tables are required."""
+    return version_of(manifest) >= V040
 
 
 def check_v030_layout(manifest: dict[str, Any]) -> list[str]:
@@ -516,6 +528,96 @@ def state_section_errors(tables: dict[str, Rows]) -> list[str]:
     return bad
 
 
+# --- v0.4.0 State Acts and subordinate legislation (spec #20 Validator) ---------
+
+STATE_IDS = {
+    state_acts_stage.WORKS_FILE: "work_id",
+    state_acts_stage.DOCUMENTS_FILE: "document_id",
+    state_act_sections_stage.FILE: "id",
+    subordinate_stage.FILE: "id",
+}
+
+
+def state_id_errors(tables: dict[str, Rows]) -> list[str]:
+    """Every State work, document, section row and subordinate item has its own ID."""
+    return [f"{name}: duplicate {key} {value}" for name, key in STATE_IDS.items()
+            for value in repeated_keys([r[key] for r in tables[name]])]
+
+
+def state_reference_errors(tables: dict[str, Rows]) -> list[str]:
+    """Every document's work is a State work."""
+    work_ids = {w["work_id"] for w in tables[state_acts_stage.WORKS_FILE]}
+    return [f"{d['document_id']}: work_id {d['work_id']} is not a State work"
+            for d in tables[state_acts_stage.DOCUMENTS_FILE] if d["work_id"] not in work_ids]
+
+
+# Table -> (row label column, jurisdiction code columns)
+STATE_CODE_COLUMNS = {
+    state_acts_stage.WORKS_FILE: ("work_id", ("jurisdiction", "enacting_jurisdiction")),
+    state_acts_stage.DOCUMENTS_FILE: ("document_id", ("jurisdiction",)),
+    subordinate_stage.FILE: ("id", ("parent_jurisdiction",)),
+}
+
+
+def state_code_errors(tables: dict[str, Rows]) -> list[str]:
+    """Every jurisdiction code the State tables name is a jurisdictions.parquet
+    code (an ISO alias is not a code: it resolves to one)."""
+    codes = {j["code"] for j in tables[jurisdictions_stage.FILE]}
+    return [f"{row[key]}: {column} {row[column]} is not a jurisdiction code"
+            for name, (key, columns) in STATE_CODE_COLUMNS.items() for row in tables[name]
+            for column in columns if row[column] is not None and row[column] not in codes]
+
+
+def mirror_url_errors(tables: dict[str, Rows]) -> list[str]:
+    """On every State table with both columns, mirror_url is the archive.org
+    URL of the PDF named source_sha256, and null exactly when it is."""
+    bad = []
+    for name, key in STATE_IDS.items():
+        for row in tables[name]:
+            if "mirror_url" not in row or "source_sha256" not in row:
+                continue
+            sha = row["source_sha256"]
+            if row["mirror_url"] != (None if sha is None else mirror_url(sha)):
+                bad.append(f"{row[key]}: mirror_url {row['mirror_url']} disagrees with source_sha256 {sha}")
+    return bad
+
+
+def subordinate_parent_errors(tables: dict[str, Rows]) -> list[str]:
+    """A State item's parent_work_id is a State work of its parent_jurisdiction
+    (and it has no parent_act_id); a Central item has no parent_work_id, and
+    its parent_act_id, when resolved, is a Central Act."""
+    works = {w["work_id"]: w for w in tables[state_acts_stage.WORKS_FILE]}
+    act_ids = {a["act_id"] for a in tables[ACTS]}
+    bad = []
+    for i in tables[subordinate_stage.FILE]:
+        where, work_id, act_id = i["id"], i["parent_work_id"], i["parent_act_id"]
+        if i["parent_jurisdiction"] == subordinate_stage.CENTRAL:
+            if work_id is not None:
+                bad.append(f"{where}: a Central item has parent_work_id {work_id}")
+            if act_id is not None and act_id not in act_ids:
+                bad.append(f"{where}: parent_act_id {act_id} is not a Central Act")
+        elif work_id is None or act_id is not None:
+            bad.append(f"{where}: a State item ({i['parent_jurisdiction']}) needs a parent_work_id "
+                       "and no parent_act_id")
+        elif (work := works.get(work_id)) is None:
+            bad.append(f"{where}: parent_work_id {work_id} is not a State work")
+        elif work["jurisdiction"] != i["parent_jurisdiction"]:
+            bad.append(f"{where}: parent_jurisdiction {i['parent_jurisdiction']} but its work {work_id} "
+                       f"is {work['jurisdiction']}")
+    return bad
+
+
+def check_state_tables(tables: dict[str, Rows]) -> list[str]:
+    """The v0.4.0 rules for the State Act and subordinate tables."""
+    errors = report("State Act and subordinate IDs are unique", state_id_errors(tables))
+    errors += report("State Act documents belong to known works", state_reference_errors(tables))
+    errors += report("State Act and subordinate jurisdiction codes resolve", state_code_errors(tables))
+    errors += report("mirror_url agrees with source_sha256", mirror_url_errors(tables))
+    errors += report("Subordinate items resolve to their parent State work or Central Act",
+                     subordinate_parent_errors(tables))
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Validate the Open Laws India dataset.")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR)
@@ -563,6 +665,8 @@ def main() -> int:
         if state_act_sections_stage.FILE in tables:
             errors += report("State Act section rows hold each extracted document's text once, "
                              "consistent with its segmentation", state_section_errors(tables))
+        if is_v040(manifest):
+            errors += check_state_tables(tables)
         if v020:
             errors += check_coverage(manifest, tables)
 
