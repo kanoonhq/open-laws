@@ -18,7 +18,7 @@ tags:
 - ipc
 - crpc
 size_categories:
-- 10K<n<100K
+- 100K<n<1M  # TODO(counts): confirm against the final v0.4.0 build
 pretty_name: "Open Laws India — Canonical Statutory Corpus"
 configs:
 - config_name: sections
@@ -40,11 +40,19 @@ configs:
   data_files: jurisdictions.parquet
 - config_name: state_amendments
   data_files: state_amendments.parquet
+- config_name: state_acts
+  data_files: indian_state_acts.parquet
+- config_name: state_documents
+  data_files: indian_state_act_documents.parquet
+- config_name: state_sections
+  data_files: indian_state_act_sections.parquet
+- config_name: subordinate
+  data_files: subordinate_legislation.parquet
 ---
 
 # Open Laws India (`kanoonhq/open-laws`)
 
-An open, machine-readable corpus of Indian Central legislation, maintained by [KanoonHQ](https://kanoonhq.in), and growing towards the complete, point-in-time statutory corpus of India (see [Roadmap](#roadmap)).
+An open, machine-readable corpus of Indian Central and State legislation, maintained by [KanoonHQ](https://kanoonhq.in), and growing towards the complete, point-in-time statutory corpus of India (see [Roadmap](#roadmap)).
 
 This dataset provides structured, versioned, machine-readable bare acts, sections, amendment footnotes, and criminal law transition mappings (IPC ↔ BNS, CrPC ↔ BNSS, Evidence Act ↔ BSA).
 
@@ -52,13 +60,14 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 
 ## Dataset Summary
 
-- **Version**: v0.3.0 (see [`CHANGELOG.md`](CHANGELOG.md))
+- **Version**: v0.4.0 (see [`CHANGELOG.md`](CHANGELOG.md))
 - **Total Acts**: 861 Central Acts (1838–2023)
 - **Total Sections/Provisions**: 36,895
 - **Statutory Amendment Footnotes**: 28,656 (22,674 with explicit `w.e.f.` dates; 47.84% linked to a section)
 - **Criminal Transition Mappings**: 107 key provisions (IPC→BNS, CrPC→BNSS, IEA→BSA)
 - **Time layer (v0.3.0)**: 28,659 amendment events, 64,172 section-version slices, 4 judicial events, 47 jurisdictions and 617 state amendments. Most history before the current text is `unknown`/`unavailable` until gazette sources arrive; see [Time layer](#time-layer-v030).
-- **Coverage**: Central Acts only. Not yet included: Central Acts enacted after the 2023 criminal codes (2023–2026), the Constitution of India, State Acts, subordinate legislation, and the historical wording of most sections.
+- **State Acts (v0.4.0)**: TODO(counts) works and TODO(counts) documents from all 36 States and UTs on India Code, with TODO(counts) section rows of **machine-extracted** text (TODO(counts)% of documents with text segmented into sections), and a catalogue of TODO(counts) rules, notifications, orders and other subordinate instruments under State and Central Acts. Built from a checksummed mirror of India Code; see [State Acts and subordinate legislation](#state-acts-and-subordinate-legislation-v040).
+- **Coverage**: Central Acts, and State Acts as India Code held them in mid-2024. Not yet included: Central Acts enacted after the 2023 criminal codes (2023–2026), the Constitution of India, State Acts made after mid-2024, the text of subordinate legislation (catalogue only), and the historical wording of most sections.
 - **License**: [CC0 1.0 Universal (Public Domain Dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ---
@@ -76,8 +85,12 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 | `judicial_events.parquet` | `judicial_events` | Curated rulings that strike down, stay or read down a provision (4 seed rows). |
 | `jurisdictions.parquet` | `jurisdictions` | The Union, 28 States, 8 UTs and 10 historical units (47 rows) with validity intervals, succession links and ISO 3166-2:IN codes and aliases. |
 | `state_amendments.parquet` | `state_amendments` | 617 state amendments to Central Acts, parsed from the 353 STATE AMENDMENT blocks in section text. |
+| `indian_state_acts.parquet` | `state_acts` | One row per State or UT work (TODO(counts)): jurisdiction-qualified `work_id` (`in-mh/act/2018/18`), `jurisdiction`, `enacting_jurisdiction`, title, year, number, dates, `document_count`, `section_count`, `text_status` and provenance. |
+| `indian_state_act_documents.parquet` | `state_documents` | One row per PDF of a work (TODO(counts)): `document_id`, `text_source`, `text_status`, `language`, `is_art_348_translation`, `segmentation`, `section_count` and provenance. |
+| `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (TODO(counts) rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
+| `subordinate_legislation.parquet` | `subordinate` | A catalogue (metadata, no text) of TODO(counts) rules, notifications, circulars, regulations, orders, ordinances and statutes, each attached to its parent State work or Central Act. |
 | `indian_central_acts_complete.jsonl.gz` | — | Hierarchical complete archive (each line is an Act with nested sections and footnotes). |
-| `manifest.json` | — | Row counts, sizes and SHA-256 checksums for every file, plus a `coverage` report (footnote linkage; events by operation; slices by `status` and `text_status`; judicial events by effect; jurisdiction and state-amendment counts). |
+| `manifest.json` | — | Row counts, sizes and SHA-256 checksums for every file, plus a `coverage` report (footnote linkage; events by operation; slices by `status` and `text_status`; judicial events by effect; jurisdiction and state-amendment counts; the State Act census per jurisdiction: works, documents, text status, segmented share and subordinate items). |
 
 Parquet files are zstd-compressed. On the Hugging Face Hub they sit at the repository root; in the GitHub repository they live under `data/`.
 
@@ -184,11 +197,99 @@ The tables are a deterministic enrichment of the frozen v0.1.1 release (the `dat
 ```bash
 python scripts/extract_inputs.py    # git archive 7222593 data/ -> .cache/inputs/v0.1.1/
 python scripts/build_dataset.py --input-dir .cache/inputs/v0.1.1 --output-dir data \
-    --timestamp 2026-01-01T00:00:00+00:00
+    --mirror-dir .cache/mirror --timestamp 2026-01-01T00:00:00+00:00
 python scripts/validate.py
 ```
 
-Given the same inputs and `--timestamp` (default: `SOURCE_DATE_EPOCH`, else the input manifest's `export_timestamp`; never the current time), the output is byte-identical, so anyone can reproduce the SHA-256 values in `manifest.json`. The validator checks the schemas and date formats, `work_id` uniqueness, slug collisions per `(act_id, structural_unit, language)`, that each footnote's `section_slug` resolves to a section of the same Act, that `repealed_by` resolves to a known Act, and that the manifest's `coverage` matches recomputed values. For v0.3.0 it also enforces the time-layer invariants: per `(act_id, slug, language)`, slices satisfy `valid_from ≤ valid_to` with no overlap or gap; `text_status = unavailable` exactly when `full_text` is null; every later slice is opened by a known event, and every event has a source; no slice is `in_force` after a strike-down or during a stay; and every Act, section and jurisdiction code (including the ISO aliases) resolves.
+From v0.4.0 the build also needs the India Code mirror inputs in `--mirror-dir` (default `.cache/mirror`); it fails without them, so a release never ships without its State tables. See [Fetching and extracting the mirror](#fetching-and-extracting-the-mirror).
+
+Given the same inputs and `--timestamp` (default: `SOURCE_DATE_EPOCH`, else the input manifest's `export_timestamp`; never the current time), the output is byte-identical, so anyone can reproduce the SHA-256 values in `manifest.json`. The validator checks the schemas and date formats, `work_id` uniqueness, slug collisions per `(act_id, structural_unit, language)`, that each footnote's `section_slug` resolves to a section of the same Act, that `repealed_by` resolves to a known Act, and that the manifest's `coverage` matches recomputed values. For v0.3.0 it also enforces the time-layer invariants: per `(act_id, slug, language)`, slices satisfy `valid_from ≤ valid_to` with no overlap or gap; `text_status = unavailable` exactly when `full_text` is null; every later slice is opened by a known event, and every event has a source; no slice is `in_force` after a strike-down or during a stay; and every Act, section and jurisdiction code (including the ISO aliases) resolves. The v0.4.0 checks are listed under [Validation](#validation-v040).
+
+## State Acts and subordinate legislation (v0.4.0)
+
+v0.4.0 adds the Acts of every State and Union territory on India Code (36 jurisdictions) and a catalogue of the subordinate legislation made under State and Central Acts.
+
+> **Machine-extracted text.** State Act text is extracted by `pdftotext` from the PDFs India Code publishes, often from an OCR layer the uploader made. It is **not verbatim** and has not been proofread: expect OCR errors, margin notes interleaved with the text, and broken words. Read `text_source` and `text_status` on every document, and check the PDF (`pdf_url`, or the byte-identical `mirror_url`) before relying on any wording.
+
+### Tables
+
+**`indian_state_acts`** (config `state_acts`): one row per work. `work_id` is `in-{state}/{doc_type}/{year}/{number}` (PROCUREMENT_PLAN §2.1; lower case, no zero padding, e.g. `in-mh/act/2018/18`), so a State Act never collides with a Central Act of the same number and year. `jurisdiction` is a `jurisdictions.parquet` code. `enacting_jurisdiction` is the unit whose legislature made the Act: the same code, unless the Act predates it (e.g. undivided Andhra Pradesh, `IN-HIST-AP`, or the State of J&K before 2019-10-31, `IN-HIST-JK`); it is null when the enactment date is unknown. `doc_type` (`act`, `ordinance`, `regulation`) is inferred from the title. A work takes its fields from its lowest-numbered India Code (DSpace) item, so they are stable across rebuilds.
+
+**`indian_state_act_documents`** (config `state_documents`): one row per PDF of a work, `document_id = {work_id}/doc/{dspace_item}`. The same item listed in several mirror batches collapses into one document; different PDFs of one work (consolidations, Bills, re-uploads) stay separate documents. Each document has:
+
+| Column | Values |
+| :--- | :--- |
+| `text_source` | `born_digital`, `ocr_layer` (the PDF producer or creator names OCR software), `none` |
+| `text_status` | `extracted`; `no_text_layer` (under 200 non-space characters: a scan with no text layer); `legacy_font` (pre-Unicode Devanagari fonts, unreadable as text); `no_document` |
+| `language` | `en`, `hi` or `mixed`, from letter counts |
+| `is_art_348_translation` | the text is an English translation published under Article 348(3), so the authoritative text is in another language |
+| `segmentation`, `section_count` | `segmented` with its section count, or `unsegmented` |
+
+**`indian_state_act_sections`** (config `state_sections`): the text of every `extracted` document, exactly once. Where the segmenter's confidence gate passes (a chain of section heads from section 1, at least 2 sections, covering at least 60% of the text), the rows are an optional `preamble` and one `section` row per section (`{document_id}/~preamble`, `{document_id}/~sec_{slug}`), with `section_number`, `heading` (the marginal note, where one sits on the head line), `full_text` and `ordinal`. Otherwise the document is one `document` row (`{document_id}/~document`). Whitespace is normalised and nothing is rewritten: the rows tile the normalised text, with at most one space dropped at each cut. No other document has rows. Over 50 MB the table is partitioned by jurisdiction under `indian_state_act_sections/{code}.parquet`; the Hub config reads all the parts.
+
+**`subordinate_legislation`** (config `subordinate`): a catalogue, with metadata and no text, of the rules, notifications, circulars, regulations, orders, ordinances and statutes India Code lists under an Act. There is one row per distinct (parent, PDF, category, date, title), with `id = {parent work_id}~{category}/{sha256[:16]}`, `category`, `issued_date` (ISO, or null when only a year or an impossible date is printed), `title` and provenance. A State item's `parent_work_id` is its `indian_state_acts` work. A Central item's `parent_act_id` is the `indian_central_acts` row with the same year and number. When no such row exists, `parent_act_id` is null and `parent_title` names the Act (TODO(counts) of TODO(counts) Central parents resolve).
+
+Every work, document and subordinate item carries `source_url` (the India Code handle), `pdf_url` (the India Code file), `mirror_url` (the same bytes on archive.org) and `source_sha256`. The manifest's `coverage` holds the per-jurisdiction census: works, documents, text status, segmented share and subordinate items.
+
+### Mirror provenance: why India Code is not crawled directly
+
+India Code (behind Akamai) and legislative.gov.in answer this project's crawler with HTTP 403. The crawler always sends an honest User-Agent and never spoofs a browser, so it cannot crawl them directly. v0.4.0 is instead built from a public, checksummed mirror of India Code:
+
+- **Metadata**: the Hugging Face dataset [`RUDXLABS/india-central-state-acts`](https://huggingface.co/datasets/RUDXLABS/india-central-state-acts), pinned at revision `a2d267184d66fc260a712e4c4eea1aa40f0af5b2`: India Code's own per-Act metadata, crawled in mid-2024 (34,524 records).
+- **PDFs**: the Internet Archive item [`india-central-state-acts`](https://archive.org/details/india-central-state-acts), whose PDFs are named `{sha256}.pdf` inside 256 zip shards. Every fetched byte is verified against its SHA-256 name.
+
+Every row still cites India Code as its primary source (`source_url`, `pdf_url`); the mirror is only how the bytes were retrieved (`mirror_url`, `source_sha256`). The mirror is a mid-2024 snapshot, so Acts made after that are absent.
+
+### Fetching and extracting the mirror
+
+```bash
+# 1. Fetch the pinned metadata and the PDFs the State tables need (resumable,
+#    polite per PROCUREMENT_PLAN §6, checksum-verified) into .cache/mirror/.
+python scripts/crawlers/mirror.py --select state [--limit N] [--workers 8]
+# 2. Turn each cached PDF into a text record, .cache/mirror/texts/{sha256}.json
+#    (needs poppler's pdfinfo and pdftotext; resumable and parallel).
+python scripts/extract_mirror_texts.py --select state [--workers N]
+# 3. Build (it reads the metadata and text records, never a PDF) and validate.
+python scripts/build_dataset.py --input-dir .cache/inputs/v0.1.1 --output-dir data \
+    --mirror-dir .cache/mirror --timestamp 2026-01-01T00:00:00+00:00
+python scripts/validate.py
+```
+
+`--select subordinate` (or `all`) fetches the subordinate PDFs as well. The catalogue needs only the metadata, so v0.4.0 does not fetch them. The `pdftotext` version is recorded in each document's `extractor`. Rebuilds are byte-identical only with the same text records.
+
+### Querying State Acts (DuckDB)
+
+```sql
+-- Maharashtra Acts of 2018, with how much of each is section-segmented
+SELECT w.work_id, w.title, d.text_status, d.text_source, d.segmentation, d.section_count
+FROM 'hf://datasets/kanoonhq/open-laws/indian_state_acts.parquet' w
+JOIN 'hf://datasets/kanoonhq/open-laws/indian_state_act_documents.parquet' d USING (work_id)
+WHERE w.jurisdiction = 'IN-MH' AND w.act_year = 2018
+ORDER BY w.work_id;
+
+-- The rules and notifications made under the Indian Penal Code
+SELECT category, issued_date, title, pdf_url
+FROM 'hf://datasets/kanoonhq/open-laws/subordinate_legislation.parquet'
+WHERE parent_act_id = 'A1860-45'
+ORDER BY issued_date NULLS LAST;
+```
+
+If the sections table is partitioned, read it as `'hf://datasets/kanoonhq/open-laws/indian_state_act_sections/*.parquet'`.
+
+### Validation (v0.4.0)
+
+For a v0.4.0 manifest the validator also checks that:
+
+- every State table row matches its JSON schema;
+- work, document, section and subordinate IDs are unique;
+- every document's work and every section row's document exist;
+- every `extracted` document has section rows (ordinals 1..n: one `document` row, or a preamble and sections), and a document with any other `text_status` has none;
+- the rows agree with the document's `segmentation` and `section_count`;
+- every `jurisdiction`, `enacting_jurisdiction` and `parent_jurisdiction` is a jurisdiction code;
+- `mirror_url` is the archive.org URL of the PDF named by `source_sha256` (null exactly when it is);
+- every subordinate item's parent resolves: `parent_work_id` to an `indian_state_acts` work of the same jurisdiction, and `parent_act_id` to an `indian_central_acts` row.
+
+That the rows tile the extracted text is checked by the build tests against the text records; `data/` does not ship the text records.
 
 ---
 
@@ -236,12 +337,15 @@ print(f"Loaded {len(df)} sections across {df['act_id'].nunique()} acts.")
 - `amendment_events` has no `publication_date` or `commencement_date` yet, so `is_retrospective` is always null. `judicial_events` holds only the four seed rulings.
 - `state_amendments.source_url` cites the frozen v0.1.1 sections-table row the entry was parsed from (the corpus records no per-section portal URL), and `effective_date` is set only where a `(w.e.f. …)` date is printed with the reference (20 rows).
 - The crosswalk covers key provisions only; it is not the full official correspondence table.
+- State Act text is machine-extracted and not verbatim (see [State Acts](#state-acts-and-subordinate-legislation-v040)). PDFs with no text layer (`no_text_layer`) are not OCR'd, poor OCR layers are not re-OCR'd, and pre-Unicode Devanagari (`legacy_font`) text is not converted. These documents have no section rows.
+- Segmentation passes its confidence gate for TODO(counts)% of documents with text, and this varies by State (TODO(counts): lowest jurisdictions). Margin notes interleaved with the text are only whitespace-normalised.
+- State Acts cover India Code as mirrored in mid-2024. State Act time layers (versions, amendment events) and State amendments from State Gazettes are not included. Subordinate legislation is a catalogue without text, and the mirror's 855 Central records are counted in the census but do not refresh the Central corpus.
 
 ---
 
 ## Roadmap
 
-[`PROCUREMENT_PLAN.md`](PROCUREMENT_PLAN.md) sets out the expansion: refreshing Central Acts to 2026 and adding the Constitution, a point-in-time layer (amendment events, historical section versions, commencement notifications, court rulings affecting validity), State Acts and state amendments, subordinate legislation, and per-record provenance.
+[`PROCUREMENT_PLAN.md`](PROCUREMENT_PLAN.md) sets out the expansion: refreshing Central Acts to 2026 and adding the Constitution, a point-in-time layer (amendment events, historical section versions, commencement notifications, court rulings affecting validity), State Acts and state amendments, subordinate legislation, and per-record provenance. v0.4.0 delivers the State Acts and the subordinate catalogue from the India Code mirror. Still to come: State Act time layers, State Gazette amendments, the text of subordinate legislation, and Acts made after mid-2024.
 
 ---
 
@@ -257,6 +361,15 @@ Section 52(1)(q) of the Copyright Act, 1957 is not a blanket exemption. Its four
 
 Government works otherwise carry government copyright (s. 17(d), s. 28). The statutory text here relies on s. 52(1)(q)(ii) and is published together with original matter: structure, metadata, IDs, parsed footnotes and their section links, dates and mappings.
 
+Licensing per source (v0.4.0, PROCUREMENT_PLAN §9):
+
+| Source | Used for | Position |
+| :--- | :--- | :--- |
+| India Code (`indiacode.nic.in`) | The primary source of every State Act row (`source_url`, `pdf_url`) | Statutory text is reproduced under s. 52(1)(q), as above. |
+| Internet Archive item `india-central-state-acts` | The PDF bytes (`mirror_url`, `source_sha256`), the retrieval path only | Carries the Public Domain Mark. |
+| Hugging Face dataset `RUDXLABS/india-central-state-acts` (revision `a2d2671`) | Per-Act metadata (titles, numbers, dates, links) | Factual metadata, redistributed; the dataset declares the same s. 52(1)(q) basis. |
+| This project | Structure, IDs, jurisdiction resolution, classification, segmentation and the catalogue | CC0 1.0. |
+
 **CC0 1.0 Universal applies to the project's own contributions only** (structure, metadata, annotations, IDs and reconstructions). It does not license the underlying statutory text. The packaging code and schemas are licensed under the **MIT License**. See [`LICENSE`](LICENSE) and [`PROCUREMENT_PLAN.md` §9](PROCUREMENT_PLAN.md#9-licensing-note-to-be-reviewed-before-v020).
 
 ---
@@ -267,7 +380,7 @@ Government works otherwise carry government copyright (s. 17(d), s. 28). The sta
 @dataset{kanoonhq_open_laws_2026,
   author       = {KanoonHQ Team},
   title        = {Open Laws India: Canonical Machine-Readable Indian Statutory Corpus},
-  version      = {v0.3.0},
+  version      = {v0.4.0},
   year         = {2026},
   publisher    = {Hugging Face & GitHub},
   url          = {https://github.com/kanoonhq/open-laws}

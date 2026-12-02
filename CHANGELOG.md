@@ -2,6 +2,59 @@
 
 All notable changes to Open Laws India are recorded here. Versions follow the dataset release tags.
 
+## v0.4.0 (unreleased)
+
+State Acts of all 36 States and UTs on India Code, and a catalogue of subordinate legislation, built from a public, checksummed mirror of India Code (spec #20). India Code and legislative.gov.in refuse this project's honest crawler with HTTP 403, and a browser User-Agent is never spoofed, so the direct crawl planned in PROCUREMENT_PLAN Phases 2, 4 and 5 is replaced by the mirror. The v0.3.0 tables are unchanged.
+
+### Added
+
+- **Mirror fetcher** (`scripts/crawlers/mirror.py`): fetches the Hugging Face metadata of `RUDXLABS/india-central-state-acts` at the pinned revision `a2d267184d66fc260a712e4c4eea1aa40f0af5b2`, then each needed PDF from the Internet Archive item `india-central-state-acts`, one file at a time from the zip shards, under the PROCUREMENT_PLAN §6 policy. Resumable; every byte is verified against the PDF's SHA-256 name.
+- **Text extraction** (`scripts/extract_mirror_texts.py`): an offline step that turns each cached PDF into a text record (`texts/{sha256}.json`: pages, producer, creator, extractor version and `pdftotext` text). The build reads only these records and never a PDF.
+- **`indian_state_acts`** (config `state_acts`): TODO(counts) works with jurisdiction-qualified `work_id`s (`in-mh/act/2018/18`), `jurisdiction`, `enacting_jurisdiction` resolved through the succession links (e.g. undivided Andhra Pradesh, J&K before 2019-10-31), `doc_type`, dates and provenance (`source_url`, `pdf_url`, `mirror_url`, `source_sha256`). Locations map to codes through `curated/state_locations.csv`; an unmapped Location fails the build.
+- **`indian_state_act_documents`** (config `state_documents`): TODO(counts) documents, one per PDF of a work. Duplicate mirror batches collapse. Each document has `text_source` (`born_digital`, `ocr_layer`, `none`), `text_status` (`extracted`, `no_text_layer`, `legacy_font`, `no_document`), `language`, `is_art_348_translation`, `segmentation` and `section_count`.
+- **`indian_state_act_sections`** (config `state_sections`): TODO(counts) rows of **machine-extracted** text. Where the segmenter's confidence gate passes, a document's rows are a preamble and its sections; otherwise the document is one `document` row. The rows tile each extracted document's whitespace-normalised text, with at most one space dropped per cut. Over 50 MB the table is partitioned by jurisdiction (`indian_state_act_sections/{code}.parquet`).
+- **`subordinate_legislation`** (config `subordinate`): a catalogue (no text) of TODO(counts) rules, notifications, circulars, regulations, orders, ordinances and statutes, attached to the parent State work or, by year and number, to the Central Act (TODO(counts) of TODO(counts) Central parents resolved).
+- **Build**: `build_dataset.py --mirror-dir` (default `.cache/mirror`); the build fails when the mirror inputs are missing.
+- **Manifest coverage**: a per-jurisdiction census of works, documents, text status, segmented share and subordinate items.
+- **Hugging Face**: dataset-card configs `state_acts`, `state_documents`, `state_sections` and `subordinate`. `push_to_hub.py` refuses to upload a card with no config for a manifest table, and points a partitioned table's config at `{stem}/*.parquet`.
+- **Docs**: mirror provenance, licensing per source, the machine-extracted text caveat and the fetch, extract and build steps (README, CONTRIBUTING).
+
+### Changed
+
+- `VERSION` is `v0.4.0`, so the crawler User-Agent follows.
+
+### Validator
+
+New checks in `scripts/validate.py` for v0.4.0 manifests:
+
+- every State table row matches its schema, and work, document, section and subordinate IDs are unique;
+- every document's work and every section row's document exist, and a section row shares its document's work;
+- every `extracted` document has section rows (ordinals 1..n), a document with any other `text_status` has none, and the rows agree with `segmentation` and `section_count`;
+- every jurisdiction code resolves (`jurisdiction`, `enacting_jurisdiction`, `parent_jurisdiction`);
+- `mirror_url` agrees with `source_sha256` on every table that has both;
+- every subordinate parent resolves (`parent_work_id` to a State work of the same jurisdiction, `parent_act_id` to a Central Act).
+
+### Coverage
+
+TODO(counts): fill in from the final v0.4.0 build's `manifest.json` coverage.
+
+| Metric | Value |
+| :--- | :--- |
+| State works / documents | TODO(counts) / TODO(counts) |
+| Documents by `text_status` (`extracted` / `no_text_layer` / `legacy_font` / `no_document`) | TODO(counts) |
+| Documents by `text_source` (`born_digital` / `ocr_layer` / `none`) | TODO(counts) |
+| Documents with text segmented into sections | TODO(counts) |
+| State section rows (`preamble` / `section` / `document`) | TODO(counts) |
+| Subordinate items (State / Central parents) | TODO(counts) |
+| Mirror records skipped as listing stubs (no metadata) | TODO(counts) |
+
+### Known limits
+
+- The text is machine-extracted (often from an uploader's OCR layer) and is not verbatim; it is labelled that way.
+- PDFs with no text layer are not OCR'd, poor OCR layers are not re-OCR'd, and `legacy_font` text is not converted.
+- The mirror is a mid-2024 snapshot: later Acts are absent.
+- Out of scope for this release: subordinate legislation text, State Act time layers, State Gazette amendments, and refreshing the Central corpus from the mirror's 855 Central records.
+
 ## v0.3.0 (unreleased)
 
 A point-in-time layer, jurisdictions, a state-amendment bootstrap and a crawler framework, built offline from the v0.2.0 tables plus curated inputs in `curated/` (spec #10). The v0.2.0 tables are unchanged byte for byte. Wording and dates are never guessed.
