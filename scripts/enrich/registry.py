@@ -11,6 +11,7 @@ from enrich import section_versions as section_versions_stage
 from enrich import state_act_sections as state_act_sections_stage
 from enrich import state_acts as state_acts_stage
 from enrich import state_amendments as state_amendments_stage
+from enrich import subordinate_legislation as subordinate_legislation_stage
 
 DERIVED_TABLES: list[DerivedTable] = [
     events_stage.TABLE,
@@ -21,4 +22,5 @@ DERIVED_TABLES: list[DerivedTable] = [
     state_acts_stage.DOCUMENTS_TABLE,
     state_acts_stage.WORKS_TABLE,
     state_act_sections_stage.TABLE,
+    subordinate_legislation_stage.TABLE,
 ]

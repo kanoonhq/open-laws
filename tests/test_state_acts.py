@@ -152,4 +152,4 @@ def test_manifest_census_per_jurisdiction(built: BuildOutput) -> None:
     assert docs["by_jurisdiction"]["IN-KL"] == {
         "documents": 2, "text_status": {"extracted": 1, "no_text_layer": 1}}
     # The records no table keeps are counted too.
-    assert manifest["mirror"] == {"records": 14, "state_records": 12, "stub_records": 1, "other_records": 1}
+    assert manifest["mirror"] == {"records": 15, "state_records": 12, "stub_records": 1, "other_records": 2}
