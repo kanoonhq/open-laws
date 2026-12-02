@@ -101,3 +101,15 @@ def test_manifest_census_per_category_and_parent_jurisdiction(built: BuildOutput
     }
     assert (census["central_parents"], census["central_parents_resolved"]) == (2, 1)
     assert census["issued_date_unknown"] == 3  # both Rules ("2005") and the 31-02-2001 Circular
+
+
+def test_a_central_parent_also_resolves_on_the_number_year_of_the_act() -> None:
+    # The LLP Act, 2008 is Act 6 of 2009: India Code lists its rules under
+    # Act Year 2009, the corpus keys it on its short-title year, A2008-6.
+    from enrich.subordinate_legislation import central_index, central_parent
+
+    index = central_index([{"act_id": "A2008-6", "act_number": "ACT NO. 6 OF 2009"},
+                           {"act_id": "A1860-45", "act_number": "ACT NO. 45 OF 1860"}])
+    assert central_parent({"Act Year": "2009", "Act Number": "6"}, index) == ("in-central/act/2008/6", "A2008-6")
+    assert central_parent({"Act Year": "1860", "Act Number": "45"}, index) == ("in-central/act/1860/45", "A1860-45")
+    assert central_parent({"Act Year": "1944", "Act Number": "1"}, index) == ("in-central/act/1944/1", None)

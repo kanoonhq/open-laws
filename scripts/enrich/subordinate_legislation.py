@@ -12,8 +12,9 @@ of every mirror record, as subordinate_legislation.parquet.
 - A State record's parent is its indian_state_acts work (parent_work_id). Any
   other record with metadata is a Central Act: Act Year / Act Number give
   in-central/act/{year}/{number}, resolved to indian_central_acts.act_id
-  (A{year}-{number}) when that Act is in the corpus, else parent_act_id is null
-  and only parent_title identifies it.
+  (A{year}-{number}, or else the Act whose act_number is {number} of {year}:
+  the LLP Act, 2008 is A2008-6 but Act 6 of 2009) when that Act is in the
+  corpus, else parent_act_id is null and only parent_title identifies it.
 - issued_date is the ISO form of the DD-MM-YYYY date, null when it is not one
   calendar date (e.g. a bare year).
 - Provenance: pdf_url (India Code ViewFileUploaded), mirror_url (archive.org)
@@ -38,6 +39,7 @@ FILE = "subordinate_legislation.parquet"
 CENTRAL = "IN-CENTRAL"
 CATEGORIES = ("Notifications", "Rules", "Circulars", "Regulations", "Orders", "Ordinances", "Statutes")
 NUMBER = re.compile(r"0*(\d+)")
+ACT_NUMBER = re.compile(r"(\d+)\s+OF\s+(\d{4})", re.IGNORECASE)
 
 STRING = pa.string()
 SCHEMA = pa.schema([
@@ -47,13 +49,23 @@ SCHEMA = pa.schema([
 ])
 
 
-def central_parent(metadata: Row, act_ids: set[str]) -> tuple[str, str | None]:
+def central_index(acts: Rows) -> dict[str, str]:
+    """A{year}-{number} -> act_id: each Act under its own act_id, then under the
+    year of its act_number where that differs (and names no other Act)."""
+    index = {a["act_id"]: a["act_id"] for a in acts}
+    for a in acts:
+        if match := ACT_NUMBER.search(a.get("act_number") or ""):
+            index.setdefault(act_id_for(match[2], match[1]), a["act_id"])
+    return index
+
+
+def central_parent(metadata: Row, index: Mapping[str, str]) -> tuple[str, str | None]:
     """(parent_id, act_id or None) of a Central record from Act Year / Act Number."""
     year, number = NUMBER.fullmatch(metadata.get("Act Year") or ""), NUMBER.fullmatch(metadata.get("Act Number") or "")
     if year is None or number is None:
         raise ValueError(f"Central mirror record without a numeric Act Year/Act Number: {metadata.get('Short Title')}")
-    act_id = act_id_for(year[1], number[1])
-    return work_id(act_id), act_id if act_id in act_ids else None
+    act_id = index.get(act_id_for(year[1], number[1]))
+    return work_id(act_id or act_id_for(year[1], number[1])), act_id
 
 
 def parents(tables: Mapping[str, Rows]) -> list[tuple[Row, Row]]:
@@ -62,7 +74,7 @@ def parents(tables: Mapping[str, Rows]) -> list[tuple[Row, Row]]:
                               "parent_work_id": state_work_id, "parent_act_id": None,
                               "parent_title": records[0]["metadata"]["Short Title"]}
                     for state_work_id, code, records in state_works(tables) for r in records}
-    act_ids = {a["act_id"] for a in tables[ACTS]}
+    index = central_index(tables[ACTS])
     out = []
     for r in tables[MIRROR_RECORDS]:
         if not (r.get("other_links") and r["metadata"]):
@@ -70,7 +82,7 @@ def parents(tables: Mapping[str, Rows]) -> list[tuple[Row, Row]]:
         if is_state(r):
             out.append((r, state_parent[r["id"]]))
         else:
-            parent_id, act_id = central_parent(r["metadata"], act_ids)
+            parent_id, act_id = central_parent(r["metadata"], index)
             out.append((r, {"parent_id": parent_id, "parent_jurisdiction": CENTRAL, "parent_work_id": None,
                             "parent_act_id": act_id, "parent_title": r["metadata"]["Short Title"]}))
     return out
