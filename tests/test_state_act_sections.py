@@ -83,8 +83,26 @@ def test_documents_and_works_carry_their_segmentation_and_section_count(built: B
     # A work's section_count is its most-segmented document's: its documents are versions, not parts.
     assert {w["work_id"]: w["section_count"] for w in built.table("indian_state_acts.parquet")} == {
         "in-ap/act/1960/2": 0, "in-dh/regulation/1990/3": 0, "in-ga/ordinance/2020/1": 0,
-        "in-jk/act/1983/5": 2, "in-kl/act/2001/7": 5, "in-mh/act/2018/18": 3,
+        "in-jk/act/1983/5": 2, "in-kl/act/2001/7": 5, "in-kl/rule/2001/7": 0, "in-mh/act/2018/18": 3,
         "in-mp/act/2011/259": 0, "in-up/act/2011/3": 2}
+
+
+def test_documents_record_the_length_of_the_text_their_rows_tile(built: BuildOutput) -> None:
+    chars = {d["document_id"]: d["text_chars"] for d in built.table(DOCUMENTS)}
+    # MH: a preamble and 3 sections, each cut at a line start: one space dropped at each of 3 cuts.
+    assert chars[MH] == sum(len(s["full_text"]) for s in rows_of(built, MH)) + 3
+    # KL: section 1 is run into the enacting formula, cut without a space (4 of 5 cuts drop one).
+    kl = "in-kl/act/2001/7/doc/13000-2"
+    assert chars[kl] == sum(len(s["full_text"]) for s in rows_of(built, kl)) + 4
+    # No extracted text: nothing tiled.
+    assert chars["in-ap/act/1960/2/doc/9000"] is None
+    assert chars["in-kl/act/2001/7/doc/13000"] is None
+
+
+def test_section_rows_carry_their_documents_jurisdiction(built: BuildOutput) -> None:
+    assert {(s["document_id"].split("/doc/")[0], s["jurisdiction"]) for s in built.table(SECTIONS)} == {
+        ("in-jk/act/1983/5", "IN-JK"), ("in-kl/act/2001/7", "IN-KL"), ("in-mh/act/2018/18", "IN-MH"),
+        ("in-up/act/2011/3", "IN-UP")}
 
 
 def test_manifest_census_gives_the_segmented_share_per_jurisdiction(built: BuildOutput) -> None:
@@ -129,6 +147,13 @@ def drop_ordinal(rows: list[dict], document_id: str, ordinal: int) -> list[dict]
      f"{MH}/~preamble: work_id in-kl/act/2001/7 is not its document's in-mh/act/2018/18"),
     (WORKS, lambda rows: [{**w, "section_count": 9} if w["work_id"] == "in-mh/act/2018/18" else w for w in rows],
      "in-mh/act/2018/18: section_count 9 but its most-segmented document has 3"),
+    # Text conservation: a row that lost its last word, or a text_chars the rows do not add up to.
+    (SECTIONS, lambda rows: [{**s, "full_text": s["full_text"].rsplit(" ", 1)[0]} if s["id"] == f"{MH}/~sec_2"
+                             else s for s in rows],
+     f"{MH}: section rows hold "),
+    (DOCUMENTS, lambda rows: [{**d, "text_chars": d["text_chars"] + 10} if d["document_id"] == MH else d
+                              for d in rows],
+     f"{MH}: section rows hold "),
 ])
 def test_the_validator_rejects_inconsistent_sections(built: BuildOutput, tmp_path: Path, name: str,
                                                      mutate: Callable[[list[dict]], list[dict]],

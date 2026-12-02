@@ -4,7 +4,7 @@
   "description": "A segment of the machine-extracted text of a State or Union territory Act document (spec #20): a preamble or a section where the chain of section heads passes the confidence gate, else the whole document. Each document's rows, in ordinal order, tile its whitespace-normalised text (consecutive slices, apart only by the one space at a cut). Partitioned by jurisdiction (indian_state_act_sections/{code}.parquet) when the file exceeds 50 MB. Machine-extracted (often OCR) text: never verbatim",
   "type": "object",
   "required": [
-    "id", "work_id", "document_id", "section_number", "slug", "structural_unit", "heading", "full_text",
+    "id", "work_id", "document_id", "jurisdiction", "section_number", "slug", "structural_unit", "heading", "full_text",
     "ordinal", "language"
   ],
   "additionalProperties": false,
@@ -15,6 +15,7 @@
     },
     "work_id": {"type": "string", "description": "indian_state_acts.work_id"},
     "document_id": {"type": "string", "description": "indian_state_act_documents.document_id"},
+    "jurisdiction": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+)$", "description": "The document's jurisdiction (its partition when the table is partitioned)"},
     "section_number": {
       "type": ["string", "null"], "pattern": "^[0-9]+[A-Z]{0,2}$",
       "description": "Section number from the head (ASCII digits, letter suffix as written, e.g. 4A); null for preamble and document rows"

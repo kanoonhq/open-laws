@@ -37,6 +37,7 @@ def test_one_work_per_state_act_and_stubs_and_central_records_are_skipped(built:
         "in-ga/ordinance/2020/1",
         "in-jk/act/1983/5",
         "in-kl/act/2001/7",
+        "in-kl/rule/2001/7",
         "in-mh/act/2018/18",
         "in-mp/act/2011/259",
         "in-up/act/2011/3",
@@ -57,7 +58,7 @@ def test_duplicate_batches_collapse_and_other_pdfs_stay_separate_documents(built
     assert kl == {"in-kl/act/2001/7/doc/13000": "77" * 32, "in-kl/act/2001/7/doc/13000-2": "78" * 32}
     assert {w: r["document_count"] for w, r in works(built).items()} == {
         "in-ap/act/1960/2": 1, "in-dh/regulation/1990/3": 1, "in-ga/ordinance/2020/1": 1,
-        "in-jk/act/1983/5": 1, "in-kl/act/2001/7": 2, "in-mh/act/2018/18": 2,
+        "in-jk/act/1983/5": 1, "in-kl/act/2001/7": 2, "in-kl/rule/2001/7": 0, "in-mh/act/2018/18": 2,
         "in-mp/act/2011/259": 0, "in-up/act/2011/3": 1}
 
 
@@ -107,10 +108,10 @@ def test_text_status_source_language_and_art_348_per_document(built: BuildOutput
         "in-jk/act/1983/5/doc/16494": ("born_digital", "extracted", "hi", False),
         "in-ap/act/1960/2/doc/9000": ("born_digital", "legacy_font", None, False),
         "in-dh/regulation/1990/3/doc/12000": ("none", "no_text_layer", None, False),  # empty text
-        "in-kl/act/2001/7/doc/13000": ("none", "no_text_layer", None, False),  # extraction failed
+        "in-kl/act/2001/7/doc/13000": ("none", "extraction_failed", None, False),  # text null + error
         "in-kl/act/2001/7/doc/13000-2": ("born_digital", "extracted", "en", False),
         "in-up/act/2011/3/doc/14000": ("ocr_layer", "extracted", "en", True),  # Paper Capture
-        "in-ga/ordinance/2020/1/doc/15000": ("none", "no_document", None, False),  # no text record
+        "in-ga/ordinance/2020/1/doc/15000": ("none", "no_text_layer", None, False),  # form feeds only
     }
     # A work's text_status is its best document's.
     assert works(built)["in-kl/act/2001/7"]["text_status"] == "extracted"
@@ -145,11 +146,33 @@ def test_state_tables_pass_the_validator(built: BuildOutput) -> None:
 def test_manifest_census_per_jurisdiction(built: BuildOutput) -> None:
     manifest = built.manifest()
     acts, docs = manifest["coverage"]["state_acts"], manifest["coverage"]["state_act_documents"]
-    assert (acts["works"], acts["works_without_documents"], acts["enacted_by_predecessor"]) == (8, 1, 3)
+    assert (acts["works"], acts["works_without_documents"], acts["enacted_by_predecessor"]) == (9, 2, 3)
     assert acts["by_jurisdiction"]["IN-MP"] == {"works": 1, "text_status": {"no_document": 1}}
     assert (docs["documents"], docs["records_collapsed"], docs["art_348_translations"]) == (9, 2, 1)
-    assert docs["text_status"] == {"extracted": 5, "legacy_font": 1, "no_document": 1, "no_text_layer": 2}
+    assert docs["text_status"] == {"extracted": 5, "extraction_failed": 1, "legacy_font": 1, "no_text_layer": 2}
     assert docs["by_jurisdiction"]["IN-KL"] == {
-        "documents": 2, "text_status": {"extracted": 1, "no_text_layer": 1}}
+        "documents": 2, "text_status": {"extracted": 1, "extraction_failed": 1}}
+    assert acts["doc_type"] == {"act": 6, "ordinance": 1, "regulation": 1, "rule": 1}
     # The records no table keeps are counted too.
-    assert manifest["mirror"] == {"records": 15, "state_records": 12, "stub_records": 1, "other_records": 2}
+    assert manifest["mirror"] == {"records": 16, "state_records": 13, "stub_records": 1, "other_records": 2}
+
+
+def test_a_work_is_keyed_by_doc_type_too(built: BuildOutput) -> None:
+    # Kerala Act 7 of 2001 and the Kerala Ports Rules listed as "Act Number 7" of 2001 are two works.
+    act, rules = works(built)["in-kl/act/2001/7"], works(built)["in-kl/rule/2001/7"]
+    assert (act["title"], act["doc_type"]) == ("The Kerala Ports Act, 2001", "act")
+    assert (rules["title"], rules["doc_type"], rules["text_status"]) == (
+        "The Kerala Ports Rules, 2001", "rule", "no_document")
+
+
+def test_a_pdf_without_a_text_record_fails_the_build(tmp_path: Path) -> None:
+    mirror = tmp_path / "mirror"
+    shutil.copytree(MIRROR_DIR, mirror)
+    (mirror / "texts" / f"{'99' * 32}.json").unlink()
+    (mirror / "texts" / f"{'88' * 32}.json").unlink()
+    input_dir = write_input_dir(load_fixture_rows(), tmp_path / "in")
+    result = run_build(input_dir, tmp_path / "out", mirror_dir=mirror, check=False)
+    assert result.returncode != 0
+    assert "2 State Act PDFs have no text record" in result.stderr
+    assert f"{'88' * 32}, {'99' * 32}" in result.stderr
+    assert not (tmp_path / "out" / "manifest.json").exists()

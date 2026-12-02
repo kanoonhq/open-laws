@@ -27,10 +27,14 @@ tile it, apart only by the one space at a cut (a head run into a line, as in
 - Text before section 1 is a "preamble" segment.
 - A section's heading is the marginal note on its head line ("1. Short
   title.—(1) ..."), when there is one; it stays in the text too.
+
+segment() is memoised: the documents stage (segmentation, section_count) and
+the sections stage (the rows) segment each text once between them.
 """
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass
 
@@ -118,18 +122,19 @@ def longest_chain(heads: list[Head]) -> list[Head]:
     return chain[::-1]
 
 
-def segment(text: str) -> list[Segment]:
+@functools.cache
+def segment(text: str) -> tuple[Segment, ...]:
     """The document's segments in reading order: a preamble (if any text
     precedes section 1) and its sections, or one document segment."""
     normalised = normalise(text)
     heads, end = find_heads(text)
     chain = longest_chain(heads)
     if len(chain) < MIN_SECTIONS or (end - chain[0].offset) < MIN_COVERAGE * (end - heads[0].offset):
-        return [Segment("document", None, None, normalised)]
+        return (Segment("document", None, None, normalised),)
     segments = []
     if preamble := normalised[:chain[0].offset].strip():
         segments.append(Segment("preamble", None, None, preamble))
     for head, after in zip(chain, [*chain[1:], None], strict=True):
         body = normalised[head.offset:after.offset if after else len(normalised)].strip()
         segments.append(Segment("section", f"{head.number}{head.suffix}", head.heading, body))
-    return segments
+    return tuple(segments)

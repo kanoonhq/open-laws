@@ -10,8 +10,9 @@ enrich/segment.py:
 
 Each document's rows, in ordinal order, tile its whitespace-normalised text
 (consecutive slices, apart only by the one space at a cut): nothing is
-dropped, duplicated or reworded. Documents without extracted text have no
-rows. A file over the build's size limit is partitioned by jurisdiction,
+dropped, duplicated or reworded (the documents table's text_chars is that
+text's length). Documents without extracted text have no rows. The segmenter
+is memoised, so the documents stage's segmentation of a text is reused here. A file over the build's size limit is partitioned by jurisdiction,
 indian_state_act_sections/{code}.parquet.
 """
 
@@ -21,14 +22,14 @@ from collections.abc import Mapping
 
 import pyarrow as pa
 
-from enrich import MIRROR_TEXTS, Coverage, DerivedTable, Row, Rows
+from enrich import MIRROR_TEXTS, V040, Coverage, DerivedTable, Row, Rows, counts, group_by
 from enrich import segment as segmenter
 from enrich import state_acts as state_acts_stage
 
 FILE = "indian_state_act_sections.parquet"
 STRING, INT32 = pa.string(), pa.int32()
 SCHEMA = pa.schema([
-    ("id", STRING), ("work_id", STRING), ("document_id", STRING), ("section_number", STRING), ("slug", STRING),
+    ("id", STRING), ("work_id", STRING), ("document_id", STRING), ("jurisdiction", STRING), ("section_number", STRING), ("slug", STRING),
     ("structural_unit", STRING), ("heading", STRING), ("full_text", STRING), ("ordinal", INT32),
     ("language", STRING),
 ])
@@ -41,7 +42,8 @@ def section_rows(document: Row, text: str) -> Rows:
         suffix = f"sec_{slug}" if slug else seg.unit
         rows.append({
             "id": f"{document['document_id']}/~{suffix}", "work_id": document["work_id"],
-            "document_id": document["document_id"], "section_number": seg.number, "slug": slug,
+            "document_id": document["document_id"], "jurisdiction": document["jurisdiction"],
+            "section_number": seg.number, "slug": slug,
             "structural_unit": seg.unit, "heading": seg.heading, "full_text": seg.text, "ordinal": ordinal,
             "language": document["language"],
         })
@@ -62,26 +64,21 @@ def segmented_share(documents: dict[str, bool]) -> Coverage:
 
 
 def coverage(rows: Rows) -> Coverage:
-    """The share of documents with text that are segmented, overall and per
-    jurisdiction (the work_id prefix: in-mh/... is IN-MH)."""
-    segmented: dict[str, bool] = {}
-    for s in rows:
-        segmented[s["document_id"]] = segmented.get(s["document_id"], False) or s["structural_unit"] == "section"
-    by_jurisdiction: dict[str, dict[str, bool]] = {}
-    for document_id, is_segmented in segmented.items():
-        by_jurisdiction.setdefault(jurisdiction(document_id), {})[document_id] = is_segmented
+    """The share of documents with text that are segmented, overall and per jurisdiction."""
+    def segmented(rows: Rows) -> dict[str, bool]:
+        documents: dict[str, bool] = {}
+        for s in rows:
+            documents[s["document_id"]] = documents.get(s["document_id"], False) or s["structural_unit"] == "section"
+        return documents
     return {"state_act_sections": {
         "rows": len(rows),
-        "structural_unit": state_acts_stage.counts(s["structural_unit"] for s in rows),
-        **segmented_share(segmented),
-        "by_jurisdiction": {code: segmented_share(docs) for code, docs in sorted(by_jurisdiction.items())},
+        "structural_unit": counts(s["structural_unit"] for s in rows),
+        **segmented_share(segmented(rows)),
+        "by_jurisdiction": {code: segmented_share(segmented(ss))
+                            for code, ss in group_by(rows, "jurisdiction").items()},
     }}
 
 
-def jurisdiction(work_or_document_id: str) -> str:
-    return work_or_document_id.split("/", 1)[0].upper()
-
-
 TABLE = DerivedTable(file=FILE, schema=SCHEMA, json_schema="state_act_section.schema.json", build=build,
-                     coverage=coverage, since=state_acts_stage.V040,
-                     partition=lambda row: jurisdiction(row["work_id"]))
+                     coverage=coverage, since=V040,
+                     partition=lambda row: row["jurisdiction"])

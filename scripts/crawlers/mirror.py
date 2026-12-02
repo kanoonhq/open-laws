@@ -54,6 +54,7 @@ HF_DATASET = "RUDXLABS/india-central-state-acts"
 HF_REVISION = "a2d267184d66fc260a712e4c4eea1aa40f0af5b2"  # pinned: the 2026-07-30 revision
 HF_BASE = f"https://huggingface.co/datasets/{HF_DATASET}/resolve/{HF_REVISION}/"
 META_FILES = ("metadata/acts.jsonl", "metadata/acts_new.jsonl", "metadata/central_acts.jsonl")
+HTTP_DIR = "http"  # the PoliteClient cache under --cache-dir
 IA_ITEM = "india-central-state-acts"
 IA_BASE = f"https://archive.org/download/{IA_ITEM}/"
 MAX_REDIRECTS = 5
@@ -158,7 +159,7 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, rng: Rng | N
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     try:
-        client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent,
+        client = PoliteClient(args.cache_dir / HTTP_DIR, user_agent=args.user_agent,
                               clock=clock, rng=rng)
     except ValueError as exc:
         parser.error(str(exc))
@@ -189,7 +190,7 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, rng: Rng | N
 
 def cached_pdf(cache_dir: Path, sha256: str) -> Path | None:
     """The cached body of a verified PDF (bodies are named by their SHA-256)."""
-    path = cache_dir / "http" / "bodies" / sha256
+    path = PoliteClient.body_path(cache_dir / HTTP_DIR, sha256)
     if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() == sha256:
         return path
     return None

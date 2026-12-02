@@ -21,6 +21,7 @@ are not covered by the registry: they are written in validate.py.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,6 +43,8 @@ BUILD_INFO = "build_info"
 # every text record texts/{sha256}.json in sha256 order. Build inputs, not outputs.
 MIRROR_RECORDS = "mirror_records"
 MIRROR_TEXTS = "mirror_texts"
+# The first dataset version with the State Act and subordinate tables (spec #20).
+V040 = (0, 4, 0)
 
 
 @dataclass(frozen=True)
@@ -82,3 +85,16 @@ def unique_ids(bases: Iterable[str]) -> list[str]:
         used.add(row_id)
         ids.append(row_id)
     return ids
+
+
+def counts(values: Iterable[str | None]) -> dict[str, int]:
+    """Sorted counts; None counts as "none"."""
+    return dict(sorted(Counter("none" if v is None else v for v in values).items()))
+
+
+def group_by(rows: Rows, column: str) -> dict[str, Rows]:
+    """The rows grouped by one column's value (e.g. a jurisdiction code), in value order."""
+    groups: dict[str, Rows] = {}
+    for row in rows:
+        groups.setdefault(row[column], []).append(row)
+    return dict(sorted(groups.items()))

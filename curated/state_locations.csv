@@ -9,7 +9,9 @@
 # - code: the current jurisdiction the Location's Acts belong to (the work's `jurisdiction`).
 # - historical_code: optional; the historical unit whose legislature made the Location's Acts before `code`
 #   began (its valid_from). It takes precedence over code's successor_of link, e.g. when code was formed from two units.
-# - source_url: India Code's browse page for the Location's Acts, the mirror's source.
+# - source_url: India Code's root (https://www.indiacode.nic.in/), the mirror's source. Not the per-State browse page:
+#   those pages could not be verified from this environment (the portal blocks the crawler), so no deeper URL is
+#   claimed. The mapping itself was checked against the mirror's metadata only.
 location,code,historical_code,source_url,notes
 Andaman and Nicobar Islands,IN-AN,,https://www.indiacode.nic.in/,
 Andhra Pradesh,IN-AP,,https://www.indiacode.nic.in/,Acts before 2014-06-02 were made by undivided Andhra Pradesh (the date rule).

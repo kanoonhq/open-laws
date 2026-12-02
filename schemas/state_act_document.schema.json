@@ -6,12 +6,13 @@
   "required": [
     "document_id", "work_id", "jurisdiction", "dspace_item", "title", "record_count", "pages", "producer",
     "creator", "extractor", "text_source", "text_status", "language", "is_art_348_translation", "segmentation", "section_count",
+    "text_chars",
     "source_url", "pdf_url", "mirror_url", "source_sha256"
   ],
   "additionalProperties": false,
   "properties": {
     "document_id": {
-      "type": "string", "pattern": "^in-[a-z]{2}/(act|ordinance|regulation)/[0-9]+/[0-9]+[a-z]?/doc/[0-9]+(-[0-9]+)?$",
+      "type": "string", "pattern": "^in-[a-z]{2}/(act|ordinance|regulation|rule)/[0-9]+/[0-9]+[a-z]?/doc/[0-9]+(-[0-9]+)?$",
       "description": "{work_id}/doc/{dspace_item}; -2, -3, ... for further PDFs of the same item, in sha256 order"
     },
     "work_id": {"type": "string", "description": "indian_state_acts.work_id"},
@@ -22,14 +23,14 @@
     "pages": {"type": ["integer", "null"], "description": "Page count from the text record"},
     "producer": {"type": ["string", "null"], "description": "PDF Producer from the text record"},
     "creator": {"type": ["string", "null"], "description": "PDF Creator from the text record"},
-    "extractor": {"type": ["string", "null"], "description": "Text extractor and version (e.g. pdftotext 26.11.0); null when there is no text record"},
+    "extractor": {"type": ["string", "null"], "description": "Text extractor and version (e.g. pdftotext 26.11.0), from the text record"},
     "text_source": {
       "type": "string", "enum": ["born_digital", "ocr_layer", "none"],
       "description": "ocr_layer when the producer or creator names OCR software, born_digital when the text layer is otherwise non-empty, none when there is no text"
     },
     "text_status": {
-      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "no_document"],
-      "description": "extracted; no_text_layer (fewer than 200 non-space characters, or extraction failed); legacy_font (most letters in Latin-1/Latin Extended and no Unicode Devanagari: a pre-Unicode font); no_document (no text record for the PDF)"
+      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed"],
+      "description": "extracted; no_text_layer (fewer than 200 non-space characters); legacy_font (most letters in Latin-1/Latin Extended and no Unicode Devanagari: a pre-Unicode font); extraction_failed (the text record has no text, only the extractor's error). Every PDF has a text record: the build fails otherwise"
     },
     "language": {
       "type": ["string", "null"], "enum": ["en", "hi", "mixed", null],
@@ -41,6 +42,7 @@
       "description": "segmented when the chain of section heads passes the confidence gate (starts at section 1, at least 2 sections, at least 60% of the text from the first head); unsegmented: the text is one document row of indian_state_act_sections; null unless text_status is extracted"
     },
     "section_count": {"type": "integer", "minimum": 0, "description": "The document's section rows in indian_state_act_sections (0 unless segmented)"},
+    "text_chars": {"type": ["integer", "null"], "minimum": 0, "description": "Length of the whitespace-normalised text that the document's indian_state_act_sections rows tile (their full_text lengths sum to it, less at most one space per cut); null unless text_status is extracted"},
     "source_url": {"type": "string", "pattern": "^https://www\\.indiacode\\.nic\\.in/handle/123456789/[0-9]+$", "description": "India Code handle of the DSpace item"},
     "pdf_url": {"type": "string", "description": "India Code bitstream URL of the PDF"},
     "mirror_url": {"type": "string", "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path)"},

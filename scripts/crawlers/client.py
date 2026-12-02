@@ -158,6 +158,12 @@ class PoliteClient:
 
     # --- cache -----------------------------------------------------------------
 
+    @staticmethod
+    def body_path(cache_dir: Path, sha256: str) -> Path:
+        """Where a client caching in cache_dir keeps the body with this SHA-256
+        (bodies are content-addressed, so this needs no request)."""
+        return Path(cache_dir) / "bodies" / sha256
+
     def _meta_path(self, url: str) -> Path:
         return self.cache_dir / "responses" / f"{request_key('GET', url)}.json"
 
@@ -166,7 +172,7 @@ class PoliteClient:
         if not meta_path.exists():
             return None
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        body_path = self.cache_dir / "bodies" / meta["sha256"]
+        body_path = self.body_path(self.cache_dir, meta["sha256"])
         if not body_path.exists():
             return None
         return Response(url=url, status=meta["status"], reason=meta["reason"],
@@ -175,7 +181,7 @@ class PoliteClient:
                         warc_file=meta["warc_file"], from_cache=True)
 
     def _store(self, response: Response) -> None:
-        body_path = self.cache_dir / "bodies" / response.sha256
+        body_path = self.body_path(self.cache_dir, response.sha256)
         write_atomic(body_path, response.body)
         meta = {
             "url": response.url,

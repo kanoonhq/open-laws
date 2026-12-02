@@ -20,7 +20,9 @@ stay (until stay_lifted), and every act_id, central_act_id, section,
 jurisdiction code, succession link and ISO alias resolves. v0.2.0 data skips
 these checks. State Act section rows (v0.4.0) must belong to a known document
 and its work, cover every extracted document (and no other) with ordinals
-1..n, and agree with the documents' segmentation and section_count. A v0.4.0
+1..n, agree with the documents' segmentation and section_count, and conserve
+the document's text (their full_text lengths sum to its text_chars, less at
+most one dropped space per cut). A v0.4.0
 or later manifest also requires unique State work, document, section and
 subordinate IDs, every document's work, every jurisdiction code, mirror_url
 agreeing with source_sha256, and every subordinate item's parent (State work
@@ -46,7 +48,7 @@ from typing import Any
 
 import pyarrow.parquet as pq
 from crawlers.mirror import mirror_url
-from enrich import Rows
+from enrich import V040, Rows
 from enrich import acts as acts_stage
 from enrich import events as events_stage
 from enrich import footnotes as footnotes_stage
@@ -93,8 +95,6 @@ V020_COLUMNS = {
 V020_MANIFEST_KEYS = ("coverage",)
 # The time layer (every table in DERIVED_TABLES) is required from v0.3.0.
 V030 = (0, 3, 0)
-# The State Act and subordinate tables (spec #20) are required from v0.4.0.
-V040 = (0, 4, 0)
 MAX_ERRORS_PER_CHECK = 5
 # Parquet file -> (row label column, date columns), checked for v0.2.0 data.
 DATE_COLUMNS = {
@@ -490,7 +490,9 @@ def state_section_errors(tables: dict[str, Rows]) -> list[str]:
     extracted document has rows (ordinals 1..n: one document row, or an
     optional preamble and its sections), no other document has any; each
     document's segmentation and section_count, and each work's section_count
-    (its most-segmented document's), agree with the rows."""
+    (its most-segmented document's), agree with the rows. The rows conserve
+    the text: their full_text lengths sum to the document's text_chars, less
+    at most one space dropped at each of the rows - 1 cuts."""
     documents = {d["document_id"]: d for d in tables[state_acts_stage.DOCUMENTS_FILE]}
     rows: dict[str, Rows] = defaultdict(list)
     bad = []
@@ -521,7 +523,11 @@ def state_section_errors(tables: dict[str, Rows]) -> list[str]:
         if (d["segmentation"], d["section_count"]) != ("segmented" if sections else "unsegmented", sections):
             bad.append(f"{document_id}: segmentation {d['segmentation']}, section_count {d['section_count']} "
                        f"but {sections} section rows")
-    for w in tables[state_acts_stage.WORKS_FILE]:
+        chars = sum(len(s["full_text"]) for s in doc_rows)
+        if d["text_chars"] is None or not d["text_chars"] - (len(doc_rows) - 1) <= chars <= d["text_chars"]:
+            bad.append(f"{document_id}: section rows hold {chars} characters of its {d['text_chars']}-character "
+                       f"text ({len(doc_rows)} rows)")
+    for w in tables[state_acts_stage.FILE]:
         if w["section_count"] != most_sections[w["work_id"]]:
             bad.append(f"{w['work_id']}: section_count {w['section_count']} but its most-segmented document "
                        f"has {most_sections[w['work_id']]}")
@@ -531,7 +537,7 @@ def state_section_errors(tables: dict[str, Rows]) -> list[str]:
 # --- v0.4.0 State Acts and subordinate legislation (spec #20 Validator) ---------
 
 STATE_IDS = {
-    state_acts_stage.WORKS_FILE: "work_id",
+    state_acts_stage.FILE: "work_id",
     state_acts_stage.DOCUMENTS_FILE: "document_id",
     state_act_sections_stage.FILE: "id",
     subordinate_stage.FILE: "id",
@@ -546,14 +552,14 @@ def state_id_errors(tables: dict[str, Rows]) -> list[str]:
 
 def state_reference_errors(tables: dict[str, Rows]) -> list[str]:
     """Every document's work is a State work."""
-    work_ids = {w["work_id"] for w in tables[state_acts_stage.WORKS_FILE]}
+    work_ids = {w["work_id"] for w in tables[state_acts_stage.FILE]}
     return [f"{d['document_id']}: work_id {d['work_id']} is not a State work"
             for d in tables[state_acts_stage.DOCUMENTS_FILE] if d["work_id"] not in work_ids]
 
 
 # Table -> (row label column, jurisdiction code columns)
 STATE_CODE_COLUMNS = {
-    state_acts_stage.WORKS_FILE: ("work_id", ("jurisdiction", "enacting_jurisdiction")),
+    state_acts_stage.FILE: ("work_id", ("jurisdiction", "enacting_jurisdiction")),
     state_acts_stage.DOCUMENTS_FILE: ("document_id", ("jurisdiction",)),
     subordinate_stage.FILE: ("id", ("parent_jurisdiction",)),
 }
@@ -586,7 +592,7 @@ def subordinate_parent_errors(tables: dict[str, Rows]) -> list[str]:
     """A State item's parent_work_id is a State work of its parent_jurisdiction
     (and it has no parent_act_id); a Central item has no parent_work_id, and
     its parent_act_id, when resolved, is a Central Act."""
-    works = {w["work_id"]: w for w in tables[state_acts_stage.WORKS_FILE]}
+    works = {w["work_id"]: w for w in tables[state_acts_stage.FILE]}
     act_ids = {a["act_id"] for a in tables[ACTS]}
     bad = []
     for i in tables[subordinate_stage.FILE]:

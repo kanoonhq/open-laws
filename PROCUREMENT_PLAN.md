@@ -58,6 +58,8 @@ The current `act_id` pattern (`^A[0-9]{4}-[0-9]+$`, e.g. `A1860-45`) has no juri
 - `doc_type` ∈ `act`, `ordinance`, `regulation` (Art. 240), `presidents_act`, `rule`, `regulation_subordinate`, `notification`, `order`, `constitution`, `constitution_amendment`.
 - The existing `act_id` (`A1860-45`) is kept as a **legacy alias column** on Central Acts so existing consumers do not break. Note that IDs are not zero-padded (`A1908-5`, not `A1908-05`).
 - IDs, once published, are never reused or reassigned.
+- **State Act section rows** (v0.4.0) hang off a *document* (one PDF of a work), not the work: `{document_id}/~sec_{slug}` (e.g. `in-mh/act/2018/18/doc/16371/~sec_4a`), `{document_id}/~preamble` and `{document_id}/~document`. A work's documents are versions of it (re-uploads, consolidations) whose machine-extracted texts differ, so a work-level provision path would not say which text a row holds; `~preamble` and `~document` name the text before section 1 and the whole text of an unsegmented document, which have no section number.
+- **Subordinate legislation items** (v0.4.0) are `{parent}~{category}/{sha16}` (e.g. `in-mh/act/2018/18~rules/a2a2a2a2a2a2a2a2`, with `-2`, `-3`, … for repeats): India Code gives them no number, so the first 16 hex digits of the PDF's SHA-256 identify the item stably under its parent work and category.
 
 ### 2.2 Tables
 

@@ -28,11 +28,13 @@ from collections.abc import Mapping
 import pyarrow as pa
 from crawlers.mirror import is_state, mirror_url, pdf_sha256
 
-from enrich import MIRROR_RECORDS, Coverage, DerivedTable, Row, Rows, unique_ids
-from enrich.state_acts import V040, counts, parse_date, state_works
+from table_files import ACTS
+
+from enrich import MIRROR_RECORDS, V040, Coverage, DerivedTable, Row, Rows, counts, group_by, unique_ids
+from enrich.acts import act_id_for, work_id
+from enrich.state_acts import parse_date, state_works
 
 FILE = "subordinate_legislation.parquet"
-CENTRAL_ACTS = "indian_central_acts.parquet"
 CENTRAL = "IN-CENTRAL"
 CATEGORIES = ("Notifications", "Rules", "Circulars", "Regulations", "Orders", "Ordinances", "Statutes")
 NUMBER = re.compile(r"0*(\d+)")
@@ -50,16 +52,17 @@ def central_parent(metadata: Row, act_ids: set[str]) -> tuple[str, str | None]:
     year, number = NUMBER.fullmatch(metadata.get("Act Year") or ""), NUMBER.fullmatch(metadata.get("Act Number") or "")
     if year is None or number is None:
         raise ValueError(f"Central mirror record without a numeric Act Year/Act Number: {metadata.get('Short Title')}")
-    act_id = f"A{year[1]}-{number[1]}"
-    return f"in-central/act/{year[1]}/{number[1]}", act_id if act_id in act_ids else None
+    act_id = act_id_for(year[1], number[1])
+    return work_id(act_id), act_id if act_id in act_ids else None
 
 
 def parents(tables: Mapping[str, Rows]) -> list[tuple[Row, Row]]:
     """(record, parent fields) for every mirror record with other_links and metadata."""
-    state_parent = {r["id"]: {"parent_id": work_id, "parent_jurisdiction": code, "parent_work_id": work_id,
-                              "parent_act_id": None, "parent_title": records[0]["metadata"]["Short Title"]}
-                    for work_id, code, records in state_works(tables) for r in records}
-    act_ids = {a["act_id"] for a in tables[CENTRAL_ACTS]}
+    state_parent = {r["id"]: {"parent_id": state_work_id, "parent_jurisdiction": code,
+                              "parent_work_id": state_work_id, "parent_act_id": None,
+                              "parent_title": records[0]["metadata"]["Short Title"]}
+                    for state_work_id, code, records in state_works(tables) for r in records}
+    act_ids = {a["act_id"] for a in tables[ACTS]}
     out = []
     for r in tables[MIRROR_RECORDS]:
         if not (r.get("other_links") and r["metadata"]):
@@ -94,9 +97,6 @@ def build(tables: Mapping[str, Rows]) -> Rows:
 
 
 def coverage(rows: Rows) -> Coverage:
-    by_jurisdiction: dict[str, Rows] = {}
-    for i in rows:
-        by_jurisdiction.setdefault(i["parent_jurisdiction"], []).append(i)
     central: dict[str, bool] = {}
     for i in rows:
         if i["parent_jurisdiction"] == CENTRAL:
@@ -109,7 +109,7 @@ def coverage(rows: Rows) -> Coverage:
         "central_parents_resolved": sum(central.values()),
         "central_items_resolved": sum(i["parent_act_id"] is not None for i in rows),
         "by_parent_jurisdiction": {code: {"items": len(items), "category": counts(i["category"] for i in items)}
-                                   for code, items in sorted(by_jurisdiction.items())},
+                                   for code, items in group_by(rows, "parent_jurisdiction").items()},
     }}
 
 

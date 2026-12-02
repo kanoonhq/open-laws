@@ -1,0 +1,153 @@
+"""
+state_act_documents stage (spec #20, ticket #22): indian_state_act_documents.parquet,
+one row per PDF of a State work (enrich/state_acts.py groups the mirror
+records into works).
+
+- Mirror records with the same DSpace item (from the pdf_url bitstream path)
+  and the same PDF collapse into one document, id {work_id}/doc/{item} (-2,
+  -3, ... for further PDFs of one item, in sha256 order).
+- Each document's text record (texts/{sha256}.json) gives its text_source,
+  text_status, language and whether it is an Art. 348(3) English translation;
+  the text itself is not published here (indian_state_act_sections holds it).
+  A PDF without a text record fails the build: extract it first
+  (scripts/extract_mirror_texts.py). A text record whose extraction failed
+  (text null, with an error) is text_status extraction_failed.
+- segmentation, section_count and text_chars (the length of the normalised
+  text the segmenter tiles) come from enrich/segment.py, whose memoised result
+  the sections stage reuses.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Mapping
+
+import pyarrow as pa
+from crawlers.mirror import pdf_sha256
+
+from enrich import MIRROR_TEXTS, V040, Coverage, DerivedTable, Row, Rows, counts, group_by, unique_ids
+from enrich import segment as segmenter
+from enrich.state_acts import BOOL, DOCUMENTS_FILE, INT32, PROVENANCE, STRING, dspace_item, provenance, state_works
+
+FILE = DOCUMENTS_FILE
+# Producer/creator names of OCR software: the text layer came from OCR.
+OCR_SOFTWARE = re.compile(
+    r"omnipage|abbyy|finereader|paper capture|tesseract|readiris|scansoft|ocrmypdf|\bocr\b",
+    re.IGNORECASE)
+MIN_TEXT_CHARS = 200  # fewer non-space characters: no usable text layer
+LEGACY_FONT_SHARE = 0.5  # more of the letters in Latin-1/Latin Extended, and no Devanagari: a legacy font
+LANGUAGE_SHARE = 0.9  # a script with this share of the letters gives the language
+ART_348 = re.compile(r"clause\s*\(\s*3\s*\)\s*of\s*article\s*348",
+                                      re.IGNORECASE)
+MISSING_SHOWN = 5  # missing text records named in the build error
+
+SCHEMA = pa.schema([
+    ("document_id", STRING), ("work_id", STRING), ("jurisdiction", STRING), ("dspace_item", INT32),
+    ("title", STRING), ("record_count", INT32), ("pages", INT32), ("producer", STRING), ("creator", STRING),
+    ("extractor", STRING), ("text_source", STRING), ("text_status", STRING), ("language", STRING),
+    ("is_art_348_translation", BOOL), ("segmentation", STRING), ("section_count", INT32),
+    ("text_chars", INT32), *PROVENANCE,
+])
+
+
+def letter_counts(text: str) -> Counter[str]:
+    counts: Counter[str] = Counter()
+    for ch in text:
+        if not ch.isalpha():
+            continue
+        if ch.isascii():
+            counts["latin"] += 1
+        elif "À" <= ch <= "ɏ":
+            counts["latin_extended"] += 1
+        elif "ऀ" <= ch <= "ॿ":
+            counts["devanagari"] += 1
+        else:
+            counts["other"] += 1
+    return counts
+
+
+def classify_text(record: Row) -> Row:
+    """text_source, text_status, language and is_art_348_translation of a
+    document from its text record."""
+    text = record.get("text")
+    if text is None:
+        return {"text_source": "none", "text_status": "extraction_failed", "language": None,
+                "is_art_348_translation": False}
+    if not text.strip():
+        source = "none"
+    elif OCR_SOFTWARE.search(f"{record.get('producer') or ''} {record.get('creator') or ''}"):
+        source = "ocr_layer"
+    else:
+        source = "born_digital"
+    counts = letter_counts(text)
+    letters = sum(counts.values())
+    language = None
+    if sum(not ch.isspace() for ch in text) < MIN_TEXT_CHARS:
+        status = "no_text_layer"
+    elif not counts["devanagari"] and counts["latin_extended"] > LEGACY_FONT_SHARE * letters:
+        status = "legacy_font"
+    else:
+        status = "extracted"
+        latin, devanagari = counts["latin"] + counts["latin_extended"], counts["devanagari"]
+        language = ("en" if latin >= LANGUAGE_SHARE * letters
+                    else "hi" if devanagari >= LANGUAGE_SHARE * letters else "mixed")
+    return {"text_source": source, "text_status": status, "language": language,
+            "is_art_348_translation": bool(ART_348.search(text))}
+
+
+def segmentation(text: str | None, text_status: str) -> Row:
+    """segmentation (segmented, unsegmented; None without extracted text),
+    section_count (its section rows in indian_state_act_sections) and
+    text_chars (the normalised text those rows tile) of a document."""
+    if text_status != "extracted":
+        return {"segmentation": None, "section_count": 0, "text_chars": None}
+    count = sum(s.unit == "section" for s in segmenter.segment(text or ""))
+    return {"segmentation": "segmented" if count else "unsegmented", "section_count": count,
+            "text_chars": len(segmenter.normalise(text or ""))}
+
+
+def build(tables: Mapping[str, Rows]) -> Rows:
+    texts = {t["sha256"]: t for t in tables[MIRROR_TEXTS]}
+    works = state_works(tables)
+    shas = {pdf_sha256(r.get("gcs_link")) for _, _, records in works for r in records} - {None}
+    if missing := sorted(shas - texts.keys()):
+        raise ValueError(f"{len(missing)} State Act PDFs have no text record (texts/{{sha256}}.json): "
+                         f"{', '.join(missing[:MISSING_SHOWN])}{', ...' if len(missing) > MISSING_SHOWN else ''}; "
+                         "extract them with scripts/extract_mirror_texts.py")
+    rows = []
+    for work_id, code, records in works:
+        documents: dict[tuple[int, str], Rows] = {}
+        for r in records:
+            if sha := pdf_sha256(r.get("gcs_link")):
+                documents.setdefault((dspace_item(r), sha), []).append(r)
+        ids = unique_ids(f"{work_id}/doc/{item}" for item, _ in documents)
+        for document_id, ((item, sha), same) in zip(ids, documents.items(), strict=True):
+            text = texts[sha]
+            classified = classify_text(text)
+            rows.append({
+                "document_id": document_id, "work_id": work_id, "jurisdiction": code, "dspace_item": item,
+                "title": same[0]["metadata"]["Short Title"], "record_count": len(same),
+                "pages": text.get("pages"), "producer": text.get("producer"), "creator": text.get("creator"),
+                "extractor": text.get("extractor"),
+                **classified, **segmentation(text.get("text"), classified["text_status"]),
+                **provenance(same[0]),
+            })
+    return rows
+
+
+def coverage(rows: Rows) -> Coverage:
+    return {"state_act_documents": {
+        "documents": len(rows),
+        "records_collapsed": sum(d["record_count"] - 1 for d in rows),
+        "text_source": counts(d["text_source"] for d in rows),
+        "text_status": counts(d["text_status"] for d in rows),
+        "language": counts(d["language"] for d in rows),
+        "art_348_translations": sum(d["is_art_348_translation"] for d in rows),
+        "by_jurisdiction": {code: {"documents": len(ds), "text_status": counts(d["text_status"] for d in ds)}
+                            for code, ds in group_by(rows, "jurisdiction").items()},
+    }}
+
+
+TABLE = DerivedTable(file=FILE, schema=SCHEMA, json_schema="state_act_document.schema.json", build=build,
+                     coverage=coverage, since=V040)
