@@ -20,7 +20,7 @@ Layout of --cache-dir (default .cache/mirror):
   pdfs.jsonl             one line per fetched PDF: sha256, ok, size, url
 
 Usage:
-  python scripts/crawlers/mirror.py --select state [--limit N] [--workers 4]
+  python scripts/crawlers/mirror.py --select state [--limit N] [--workers 8]
   (--select: state | central | subordinate | all)
 """
 
@@ -103,6 +103,18 @@ def select_pdfs(records: Iterable[dict], selection: str) -> list[str]:
     return sorted(chosen)
 
 
+def by_shard_round_robin(shas: list[str]) -> list[str]:
+    """One PDF from each zip shard in turn: shards live on different archive.org
+    datanodes, so parallel fetches spread over hosts instead of queueing on
+    one (each host still gets at most 2 connections)."""
+    shards: dict[str, list[str]] = {}
+    for sha in shas:
+        shards.setdefault(sha[:2], []).append(sha)
+    queues = [shards[prefix] for prefix in sorted(shards)]
+    return [queue[i] for i in range(max(map(len, queues), default=0))
+            for queue in queues if i < len(queue)]
+
+
 def follow(client: PoliteClient, url: str) -> Response:
     """GET url, following up to MAX_REDIRECTS redirects, each through the client."""
     for _ in range(MAX_REDIRECTS + 1):
@@ -138,7 +150,7 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, rng: Rng | N
     parser.add_argument("--select", choices=SELECTIONS, default="state")
     parser.add_argument("--cache-dir", type=Path, default=ROOT / ".cache" / "mirror")
     parser.add_argument("--limit", type=int, help="fetch at most this many PDFs (a trial run)")
-    parser.add_argument("--workers", type=int, default=4,
+    parser.add_argument("--workers", type=int, default=8,
                         help="parallel fetches; each host still gets at most 2")
     parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT,
                         help="must contain the project repo URL; a browser User-Agent is refused")
@@ -152,7 +164,7 @@ def main(argv: list[str] | None = None, clock: Clock | None = None, rng: Rng | N
         parser.error(str(exc))
     meta_dir = args.cache_dir / "meta"
     fetch_metadata(client, meta_dir, hf_base)
-    wanted = select_pdfs(read_records(meta_dir), args.select)[:args.limit]
+    wanted = by_shard_round_robin(select_pdfs(read_records(meta_dir), args.select))[:args.limit]
 
     log_lock = threading.Lock()
     log_path = args.cache_dir / "pdfs.jsonl"

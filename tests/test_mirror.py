@@ -64,6 +64,11 @@ def test_selections_pick_state_central_and_subordinate_pdfs(tmp_path: Path) -> N
     assert mirror.select_pdfs(rows, "all") == sorted(map(sha, (STATE_PDF, CENTRAL_PDF, RULE_PDF)))
 
 
+def test_fetch_order_takes_one_pdf_per_shard_in_turn() -> None:
+    shas = ["aa1", "aa2", "aa3", "bb1", "cc1", "cc2"]
+    assert mirror.by_shard_round_robin(shas) == ["aa1", "bb1", "cc1", "aa2", "cc2", "aa3"]
+
+
 def test_mirror_url_shards_by_hash_prefix() -> None:
     digest = "4c" + "0" * 62
     assert mirror.mirror_url(digest) == (
