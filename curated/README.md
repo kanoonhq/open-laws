@@ -26,6 +26,12 @@ Derived-table stage modules (`scripts/enrich/`) read these files through
   cites its Act as `Act N of YYYY` (resolved against the acts table), the
   section slug, court, case name, citations where certain, decision date,
   effect and `source_url`.
+- `state_locations.csv` (ticket #22): every `metadata.Location` of a State
+  record in the India Code mirror (spacing variants such as `WestBengal`
+  included), mapped to a `jurisdictions.csv` code, with an optional
+  `historical_code` for the unit that legislated before that code began (e.g.
+  `Daman and Diu` → `IN-DH`, historical `IN-HIST-DD`). Read by
+  `scripts/enrich/state_acts.py`; a Location missing from it fails the build.
 
 ## ISO 3166-2:IN verification
 

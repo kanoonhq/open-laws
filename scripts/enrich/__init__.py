@@ -37,6 +37,11 @@ CURATED_DIR = Path(__file__).resolve().parents[2] / "curated"
 # fixed --timestamp and version, for derived tables that record provenance.
 # It is a build input, not an output table.
 BUILD_INFO = "build_info"
+# The India Code mirror (spec #20), read from --mirror-dir: tables[MIRROR_RECORDS]
+# is every metadata record of meta/*.jsonl in file order, tables[MIRROR_TEXTS]
+# every text record texts/{sha256}.json in sha256 order. Build inputs, not outputs.
+MIRROR_RECORDS = "mirror_records"
+MIRROR_TEXTS = "mirror_texts"
 
 
 @dataclass(frozen=True)
@@ -48,6 +53,8 @@ class DerivedTable:
     this one in the registry. Curated inputs are read from CURATED_DIR.
     coverage(rows) gives the table's manifest coverage from its own rows, so
     the validator can recompute it; its keys must not clash with other stages.
+    since is the first dataset version that ships the table: the validator
+    requires it in the manifest from that version on.
     """
 
     file: str  # output parquet file name, e.g. amendment_events.parquet
@@ -55,6 +62,7 @@ class DerivedTable:
     json_schema: str  # file name in schemas/
     build: Callable[[Mapping[str, Rows]], Rows]
     coverage: Callable[[Rows], Coverage]
+    since: tuple[int, int, int] = (0, 3, 0)
 
 
 def unique_ids(bases: Iterable[str]) -> list[str]:

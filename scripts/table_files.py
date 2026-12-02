@@ -1,7 +1,7 @@
 """The dataset's file names and release constants, shared by build_dataset.py,
 validate.py, extract_inputs.py, the enrich stages and the crawler."""
 
-VERSION = "v0.3.0"  # the dataset (build) version; the crawler's User-Agent uses it too
+VERSION = "v0.4.0"  # the dataset (build) version; the crawler's User-Agent uses it too
 V011_COMMIT = "7222593"  # the v0.1.1 release commit whose data/ tree is the build input
 REPO_URL = "https://github.com/kanoonhq/open-laws"
 

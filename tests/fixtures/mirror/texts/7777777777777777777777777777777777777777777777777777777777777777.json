@@ -1,0 +1,9 @@
+{
+ "sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+ "pages": null,
+ "producer": null,
+ "creator": null,
+ "extractor": "pdftotext 26.11.0",
+ "text": null,
+ "error": "Syntax Error: Couldn't find trailer dictionary"
+}

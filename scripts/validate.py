@@ -146,9 +146,10 @@ def is_v030(manifest: dict[str, Any]) -> bool:
 
 
 def check_v030_layout(manifest: dict[str, Any]) -> list[str]:
-    """A v0.3.0 manifest promises every derived table."""
-    return [f"manifest.json is missing v0.3.0 file {d.file}"
-            for d in DERIVED_TABLES if d.file not in manifest["files"]]
+    """A v0.3.0 or later manifest promises every derived table its version ships."""
+    version = version_of(manifest)
+    return [f"manifest.json is missing v{'.'.join(map(str, d.since))} file {d.file}"
+            for d in DERIVED_TABLES if d.since <= version and d.file not in manifest["files"]]
 
 
 def check_v020_layout(manifest: dict[str, Any], columns: dict[str, list[str]]) -> list[str]:

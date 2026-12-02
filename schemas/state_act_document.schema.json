@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StateActDocument",
+  "description": "One PDF of a State or Union territory work (spec #20): the mirror records with the same DSpace item and PDF, collapsed. Text fields come from the machine-extracted text record texts/{sha256}.json, never from the PDF at build time",
+  "type": "object",
+  "required": [
+    "document_id", "work_id", "jurisdiction", "dspace_item", "title", "record_count", "pages", "producer",
+    "creator", "extractor", "text_source", "text_status", "language", "is_art_348_translation",
+    "source_url", "pdf_url", "mirror_url", "source_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "document_id": {
+      "type": "string", "pattern": "^in-[a-z]{2}/(act|ordinance|regulation)/[0-9]+/[0-9]+[a-z]?/doc/[0-9]+(-[0-9]+)?$",
+      "description": "{work_id}/doc/{dspace_item}; -2, -3, ... for further PDFs of the same item, in sha256 order"
+    },
+    "work_id": {"type": "string", "description": "indian_state_acts.work_id"},
+    "jurisdiction": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+)$", "description": "The work's jurisdiction"},
+    "dspace_item": {"type": "integer", "description": "India Code DSpace item, from the pdf_url bitstream path (not the source_url, which may name a collection)"},
+    "title": {"type": "string", "description": "metadata.Short Title of the document's first record (e.g. a (SINGLE DOCUMENT) consolidation)"},
+    "record_count": {"type": "integer", "minimum": 1, "description": "Mirror records collapsed into this document (the same item listed in several batches)"},
+    "pages": {"type": ["integer", "null"], "description": "Page count from the text record"},
+    "producer": {"type": ["string", "null"], "description": "PDF Producer from the text record"},
+    "creator": {"type": ["string", "null"], "description": "PDF Creator from the text record"},
+    "extractor": {"type": ["string", "null"], "description": "Text extractor and version (e.g. pdftotext 26.11.0); null when there is no text record"},
+    "text_source": {
+      "type": "string", "enum": ["born_digital", "ocr_layer", "none"],
+      "description": "ocr_layer when the producer or creator names OCR software, born_digital when the text layer is otherwise non-empty, none when there is no text"
+    },
+    "text_status": {
+      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "no_document"],
+      "description": "extracted; no_text_layer (fewer than 200 non-space characters, or extraction failed); legacy_font (most letters in Latin-1/Latin Extended and no Unicode Devanagari: a pre-Unicode font); no_document (no text record for the PDF)"
+    },
+    "language": {
+      "type": ["string", "null"], "enum": ["en", "hi", "mixed", null],
+      "description": "From letter counts of extracted text: en (Latin >= 90%), hi (Devanagari >= 90%), else mixed; null unless text_status is extracted"
+    },
+    "is_art_348_translation": {"type": "boolean", "description": "The text contains \"clause (3) of article 348\": an authorised English translation under Art. 348(3)"},
+    "source_url": {"type": "string", "pattern": "^https://www\\.indiacode\\.nic\\.in/handle/123456789/[0-9]+$", "description": "India Code handle of the DSpace item"},
+    "pdf_url": {"type": "string", "description": "India Code bitstream URL of the PDF"},
+    "mirror_url": {"type": "string", "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path)"},
+    "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the PDF"}
+  }
+}
