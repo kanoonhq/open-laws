@@ -18,6 +18,7 @@ The clock and RNG are injectable, so tests run without real sleeps.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import random
 import threading
@@ -241,7 +242,7 @@ class PoliteClient:
                 self._pace(host)
                 try:
                     status, reason, headers, body = self._send(wire or url)
-                except (urllib.error.URLError, OSError) as exc:
+                except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
                     failure = f"no response ({exc})"
                 else:
                     if status not in RETRY_STATUSES:
