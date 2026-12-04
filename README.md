@@ -18,7 +18,7 @@ tags:
 - ipc
 - crpc
 size_categories:
-- 100K<n<1M  # TODO(counts): confirm against the final v0.4.0 build
+- 100K<n<1M
 pretty_name: "Open Laws India — Canonical Statutory Corpus"
 configs:
 - config_name: sections
@@ -66,7 +66,7 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 - **Statutory Amendment Footnotes**: 28,656 (22,674 with explicit `w.e.f.` dates; 47.84% linked to a section)
 - **Criminal Transition Mappings**: 107 key provisions (IPC→BNS, CrPC→BNSS, IEA→BSA)
 - **Time layer (v0.3.0)**: 28,659 amendment events, 64,172 section-version slices, 4 judicial events, 47 jurisdictions and 617 state amendments. Most history before the current text is `unknown`/`unavailable` until gazette sources arrive; see [Time layer](#time-layer-v030).
-- **State Acts (v0.4.0)**: TODO(counts) works and TODO(counts) documents from all 36 States and UTs on India Code, with TODO(counts) section rows of **machine-extracted** text (TODO(counts)% of documents with text segmented into sections), and a catalogue of TODO(counts) rules, notifications, orders and other subordinate instruments under State and Central Acts. Built from a checksummed mirror of India Code; see [State Acts and subordinate legislation](#state-acts-and-subordinate-legislation-v040).
+- **State Acts (v0.4.0)**: 9,170 works and 9,999 documents from 35 States and UTs (every one India Code lists State Acts for; Lakshadweep has no legislature and none), with 244,384 section rows of **machine-extracted** text (82.4% of documents with text segmented into sections), and a catalogue of 48,865 rules, notifications, orders and other subordinate instruments under State and Central Acts. Built from a checksummed mirror of India Code; see [State Acts and subordinate legislation](#state-acts-and-subordinate-legislation-v040).
 - **Coverage**: Central Acts, and State Acts as India Code held them in mid-2024. Not yet included: Central Acts enacted after the 2023 criminal codes (2023–2026), the Constitution of India, State Acts made after mid-2024, the text of subordinate legislation (catalogue only), and the historical wording of most sections.
 - **License**: [CC0 1.0 Universal (Public Domain Dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
 
@@ -85,10 +85,10 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 | `judicial_events.parquet` | `judicial_events` | Curated rulings that strike down, stay or read down a provision (4 seed rows). |
 | `jurisdictions.parquet` | `jurisdictions` | The Union, 28 States, 8 UTs and 10 historical units (47 rows) with validity intervals, succession links and ISO 3166-2:IN codes and aliases. |
 | `state_amendments.parquet` | `state_amendments` | 617 state amendments to Central Acts, parsed from the 353 STATE AMENDMENT blocks in section text. |
-| `indian_state_acts.parquet` | `state_acts` | One row per State or UT work (TODO(counts)): jurisdiction-qualified `work_id` (`in-mh/act/2018/18`), `jurisdiction`, `enacting_jurisdiction`, title, year, number, dates, `document_count`, `section_count`, `text_status` and provenance. |
-| `indian_state_act_documents.parquet` | `state_documents` | One row per PDF of a work (TODO(counts)): `document_id`, `text_source`, `text_status`, `language`, `is_art_348_translation`, `segmentation`, `section_count` and provenance. |
-| `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (TODO(counts) rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
-| `subordinate_legislation.parquet` | `subordinate` | A catalogue (metadata, no text) of TODO(counts) rules, notifications, circulars, regulations, orders, ordinances and statutes, each attached to its parent State work or Central Act. |
+| `indian_state_acts.parquet` | `state_acts` | One row per State or UT work (9,170): jurisdiction-qualified `work_id` (`in-mh/act/2018/18`), `jurisdiction`, `enacting_jurisdiction`, title, year, number, dates, `document_count`, `section_count`, `text_status` and provenance. |
+| `indian_state_act_documents.parquet` | `state_documents` | One row per PDF of a work (9,999): `document_id`, `text_source`, `text_status`, `language`, `is_art_348_translation`, `segmentation`, `section_count` and provenance. |
+| `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (244,384 rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
+| `subordinate_legislation.parquet` | `subordinate` | A catalogue (metadata, no text) of 48,865 rules, notifications, circulars, regulations, orders, ordinances and statutes, each attached to its parent State work or Central Act. |
 | `indian_central_acts_complete.jsonl.gz` | — | Hierarchical complete archive (each line is an Act with nested sections and footnotes). |
 | `manifest.json` | — | Row counts, sizes and SHA-256 checksums for every file, plus a `coverage` report (footnote linkage; events by operation; slices by `status` and `text_status`; judicial events by effect; jurisdiction and state-amendment counts; the State Act census per jurisdiction: works, documents, text status, segmented share and subordinate items). |
 
@@ -228,7 +228,7 @@ v0.4.0 adds the Acts of every State and Union territory on India Code (36 jurisd
 
 **`indian_state_act_sections`** (config `state_sections`): the text of every `extracted` document, exactly once. Where the segmenter's confidence gate passes (a chain of section heads from section 1, at least 2 sections, covering at least 60% of the text), the rows are an optional `preamble` and one `section` row per section (`{document_id}/~preamble`, `{document_id}/~sec_{slug}`), with `jurisdiction`, `section_number`, `heading` (the marginal note, where one sits on the head line), `full_text` and `ordinal`. Otherwise the document is one `document` row (`{document_id}/~document`). Whitespace is normalised and nothing is rewritten: the rows tile the normalised text, with at most one space dropped at each cut. No other document has rows. Over 50 MB the table is partitioned by jurisdiction under `indian_state_act_sections/{code}.parquet`; the Hub config reads all the parts.
 
-**`subordinate_legislation`** (config `subordinate`): a catalogue, with metadata and no text, of the rules, notifications, circulars, regulations, orders, ordinances and statutes India Code lists under an Act. There is one row per distinct (parent, PDF, category, date, title), with `id = {parent work_id}~{category}/{sha256[:16]}`, `category`, `issued_date` (ISO, or null when only a year or an impossible date is printed), `title` and provenance. A State item's `parent_work_id` is its `indian_state_acts` work. A Central item's `parent_act_id` is the `indian_central_acts` row with the same year and number. When no such row exists, `parent_act_id` is null and `parent_title` names the Act (TODO(counts) of TODO(counts) Central parents resolve).
+**`subordinate_legislation`** (config `subordinate`): a catalogue, with metadata and no text, of the rules, notifications, circulars, regulations, orders, ordinances and statutes India Code lists under an Act. There is one row per distinct (parent, PDF, category, date, title), with `id = {parent work_id}~{category}/{sha256[:16]}`, `category`, `issued_date` (ISO, or null when only a year or an impossible date is printed), `title` and provenance. A State item's `parent_work_id` is its `indian_state_acts` work. A Central item's `parent_act_id` is the `indian_central_acts` row with the same year and number. When no such row exists, `parent_act_id` is null and `parent_title` names the Act (357 of 365 Central parents resolve; their items are 21,727 of 23,814).
 
 Every work, document and subordinate item carries `source_url` (the India Code handle), `pdf_url` (the India Code file), `mirror_url` (the same bytes on archive.org) and `source_sha256`. The manifest's `coverage` holds the per-jurisdiction census: works, documents, text status, segmented share and subordinate items.
 
@@ -340,7 +340,7 @@ print(f"Loaded {len(df)} sections across {df['act_id'].nunique()} acts.")
 - `state_amendments.source_url` cites the frozen v0.1.1 sections-table row the entry was parsed from (the corpus records no per-section portal URL), and `effective_date` is set only where a `(w.e.f. …)` date is printed with the reference (20 rows).
 - The crosswalk covers key provisions only; it is not the full official correspondence table.
 - State Act text is machine-extracted and not verbatim (see [State Acts](#state-acts-and-subordinate-legislation-v040)). PDFs with no text layer (`no_text_layer`) are not OCR'd, poor OCR layers are not re-OCR'd, and pre-Unicode Devanagari (`legacy_font`) text is not converted. These documents have no section rows.
-- Segmentation passes its confidence gate for TODO(counts)% of documents with text, and this varies by State (TODO(counts): lowest jurisdictions). Margin notes interleaved with the text are only whitespace-normalised.
+- Segmentation passes its confidence gate for 82.4% of documents with text, and this varies by State: from 60.2% (Sikkim), 62.0% (Madhya Pradesh) and 67.3% (Manipur) up to 98.1% (Puducherry). Margin notes interleaved with the text are only whitespace-normalised.
 - State Acts cover India Code as mirrored in mid-2024. State Act time layers (versions, amendment events) and State amendments from State Gazettes are not included. Subordinate legislation is a catalogue without text, and the mirror's 855 Central records are counted in the census but do not refresh the Central corpus.
 
 ---

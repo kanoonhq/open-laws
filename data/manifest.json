@@ -9,7 +9,7 @@
     2023
   ],
   "export_timestamp": "2026-01-01T00:00:00+00:00",
-  "version": "v0.3.0",
+  "version": "v0.4.0",
   "coverage": {
     "acts_with_assent_date": 861,
     "footnote_linkage_rate": 0.4784,
@@ -3720,7 +3720,1070 @@
       "ordinance_lapsed": 0,
       "unknown": 27243
     },
-    "section_versions_sections": 36895
+    "section_versions_sections": 36895,
+    "state_act_documents": {
+      "documents": 9999,
+      "records_collapsed": 9899,
+      "text_source": {
+        "born_digital": 6296,
+        "none": 343,
+        "ocr_layer": 3360
+      },
+      "text_status": {
+        "extracted": 9624,
+        "legacy_font": 6,
+        "no_text_layer": 264,
+        "not_a_pdf": 105
+      },
+      "language": {
+        "en": 9490,
+        "hi": 15,
+        "mixed": 119,
+        "none": 375
+      },
+      "art_348_translations": 469,
+      "by_jurisdiction": {
+        "IN-AN": {
+          "documents": 66,
+          "text_status": {
+            "extracted": 64,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-AP": {
+          "documents": 323,
+          "text_status": {
+            "extracted": 268,
+            "no_text_layer": 54,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-AR": {
+          "documents": 148,
+          "text_status": {
+            "extracted": 135,
+            "no_text_layer": 12,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-AS": {
+          "documents": 1117,
+          "text_status": {
+            "extracted": 1020,
+            "no_text_layer": 86,
+            "not_a_pdf": 11
+          }
+        },
+        "IN-BR": {
+          "documents": 273,
+          "text_status": {
+            "extracted": 270,
+            "not_a_pdf": 3
+          }
+        },
+        "IN-CG": {
+          "documents": 306,
+          "text_status": {
+            "extracted": 302,
+            "no_text_layer": 1,
+            "not_a_pdf": 3
+          }
+        },
+        "IN-CH": {
+          "documents": 315,
+          "text_status": {
+            "extracted": 312,
+            "not_a_pdf": 3
+          }
+        },
+        "IN-DH": {
+          "documents": 231,
+          "text_status": {
+            "extracted": 224,
+            "no_text_layer": 2,
+            "not_a_pdf": 5
+          }
+        },
+        "IN-DL": {
+          "documents": 124,
+          "text_status": {
+            "extracted": 122,
+            "no_text_layer": 1,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-GA": {
+          "documents": 168,
+          "text_status": {
+            "extracted": 163,
+            "no_text_layer": 1,
+            "not_a_pdf": 4
+          }
+        },
+        "IN-GJ": {
+          "documents": 289,
+          "text_status": {
+            "extracted": 277,
+            "no_text_layer": 11,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-HP": {
+          "documents": 222,
+          "text_status": {
+            "extracted": 221,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-HR": {
+          "documents": 214,
+          "text_status": {
+            "extracted": 212,
+            "no_text_layer": 1,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-JH": {
+          "documents": 165,
+          "text_status": {
+            "extracted": 161,
+            "no_text_layer": 2,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-JK": {
+          "documents": 502,
+          "text_status": {
+            "extracted": 493,
+            "not_a_pdf": 9
+          }
+        },
+        "IN-KA": {
+          "documents": 330,
+          "text_status": {
+            "extracted": 329,
+            "legacy_font": 1
+          }
+        },
+        "IN-KL": {
+          "documents": 530,
+          "text_status": {
+            "extracted": 513,
+            "no_text_layer": 2,
+            "not_a_pdf": 15
+          }
+        },
+        "IN-LA": {
+          "documents": 63,
+          "text_status": {
+            "extracted": 61,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-MH": {
+          "documents": 351,
+          "text_status": {
+            "extracted": 348,
+            "not_a_pdf": 3
+          }
+        },
+        "IN-ML": {
+          "documents": 104,
+          "text_status": {
+            "extracted": 104
+          }
+        },
+        "IN-MN": {
+          "documents": 216,
+          "text_status": {
+            "extracted": 168,
+            "no_text_layer": 47,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-MP": {
+          "documents": 274,
+          "text_status": {
+            "extracted": 237,
+            "no_text_layer": 32,
+            "not_a_pdf": 5
+          }
+        },
+        "IN-MZ": {
+          "documents": 115,
+          "text_status": {
+            "extracted": 114,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-NL": {
+          "documents": 230,
+          "text_status": {
+            "extracted": 228,
+            "no_text_layer": 1,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-OD": {
+          "documents": 340,
+          "text_status": {
+            "extracted": 335,
+            "not_a_pdf": 5
+          }
+        },
+        "IN-PB": {
+          "documents": 285,
+          "text_status": {
+            "extracted": 274,
+            "legacy_font": 1,
+            "no_text_layer": 6,
+            "not_a_pdf": 4
+          }
+        },
+        "IN-PY": {
+          "documents": 107,
+          "text_status": {
+            "extracted": 107
+          }
+        },
+        "IN-RJ": {
+          "documents": 372,
+          "text_status": {
+            "extracted": 369,
+            "not_a_pdf": 3
+          }
+        },
+        "IN-SK": {
+          "documents": 129,
+          "text_status": {
+            "extracted": 128,
+            "no_text_layer": 1
+          }
+        },
+        "IN-TN": {
+          "documents": 306,
+          "text_status": {
+            "extracted": 303,
+            "no_text_layer": 1,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-TR": {
+          "documents": 132,
+          "text_status": {
+            "extracted": 131,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-TS": {
+          "documents": 288,
+          "text_status": {
+            "extracted": 286,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-UK": {
+          "documents": 275,
+          "text_status": {
+            "extracted": 274,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-UP": {
+          "documents": 301,
+          "text_status": {
+            "extracted": 298,
+            "no_text_layer": 3
+          }
+        },
+        "IN-WB": {
+          "documents": 788,
+          "text_status": {
+            "extracted": 773,
+            "legacy_font": 4,
+            "not_a_pdf": 11
+          }
+        }
+      }
+    },
+    "state_acts": {
+      "works": 9170,
+      "works_without_documents": 139,
+      "doc_type": {
+        "act": 9021,
+        "ordinance": 18,
+        "regulation": 62,
+        "rule": 69
+      },
+      "text_status": {
+        "extracted": 8768,
+        "legacy_font": 2,
+        "no_document": 139,
+        "no_text_layer": 232,
+        "not_a_pdf": 29
+      },
+      "enacted_by_predecessor": 2139,
+      "enactment_date_unknown": 12,
+      "by_jurisdiction": {
+        "IN-AN": {
+          "works": 59,
+          "text_status": {
+            "extracted": 59
+          }
+        },
+        "IN-AP": {
+          "works": 314,
+          "text_status": {
+            "extracted": 263,
+            "no_document": 1,
+            "no_text_layer": 50
+          }
+        },
+        "IN-AR": {
+          "works": 140,
+          "text_status": {
+            "extracted": 128,
+            "no_text_layer": 12
+          }
+        },
+        "IN-AS": {
+          "works": 965,
+          "text_status": {
+            "extracted": 883,
+            "no_document": 5,
+            "no_text_layer": 74,
+            "not_a_pdf": 3
+          }
+        },
+        "IN-BR": {
+          "works": 265,
+          "text_status": {
+            "extracted": 264,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-CG": {
+          "works": 261,
+          "text_status": {
+            "extracted": 261
+          }
+        },
+        "IN-CH": {
+          "works": 222,
+          "text_status": {
+            "extracted": 221,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-DH": {
+          "works": 203,
+          "text_status": {
+            "extracted": 200,
+            "no_text_layer": 2,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-DL": {
+          "works": 123,
+          "text_status": {
+            "extracted": 121,
+            "no_text_layer": 1,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-GA": {
+          "works": 164,
+          "text_status": {
+            "extracted": 159,
+            "no_document": 1,
+            "no_text_layer": 1,
+            "not_a_pdf": 3
+          }
+        },
+        "IN-GJ": {
+          "works": 282,
+          "text_status": {
+            "extracted": 270,
+            "no_document": 1,
+            "no_text_layer": 11
+          }
+        },
+        "IN-HP": {
+          "works": 199,
+          "text_status": {
+            "extracted": 199
+          }
+        },
+        "IN-HR": {
+          "works": 198,
+          "text_status": {
+            "extracted": 197,
+            "no_text_layer": 1
+          }
+        },
+        "IN-JH": {
+          "works": 159,
+          "text_status": {
+            "extracted": 157,
+            "no_text_layer": 2
+          }
+        },
+        "IN-JK": {
+          "works": 333,
+          "text_status": {
+            "extracted": 326,
+            "no_document": 5,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-KA": {
+          "works": 325,
+          "text_status": {
+            "extracted": 324,
+            "legacy_font": 1
+          }
+        },
+        "IN-KL": {
+          "works": 382,
+          "text_status": {
+            "extracted": 377,
+            "no_text_layer": 1,
+            "not_a_pdf": 4
+          }
+        },
+        "IN-LA": {
+          "works": 59,
+          "text_status": {
+            "extracted": 57,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-MH": {
+          "works": 336,
+          "text_status": {
+            "extracted": 332,
+            "no_document": 4
+          }
+        },
+        "IN-ML": {
+          "works": 104,
+          "text_status": {
+            "extracted": 104
+          }
+        },
+        "IN-MN": {
+          "works": 206,
+          "text_status": {
+            "extracted": 163,
+            "no_text_layer": 42,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-MP": {
+          "works": 251,
+          "text_status": {
+            "extracted": 219,
+            "no_document": 5,
+            "no_text_layer": 25,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-MZ": {
+          "works": 112,
+          "text_status": {
+            "extracted": 112
+          }
+        },
+        "IN-NL": {
+          "works": 228,
+          "text_status": {
+            "extracted": 227,
+            "no_text_layer": 1
+          }
+        },
+        "IN-OD": {
+          "works": 322,
+          "text_status": {
+            "extracted": 321,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-PB": {
+          "works": 248,
+          "text_status": {
+            "extracted": 239,
+            "legacy_font": 1,
+            "no_document": 1,
+            "no_text_layer": 5,
+            "not_a_pdf": 2
+          }
+        },
+        "IN-PY": {
+          "works": 103,
+          "text_status": {
+            "extracted": 103
+          }
+        },
+        "IN-RJ": {
+          "works": 455,
+          "text_status": {
+            "extracted": 356,
+            "no_document": 98,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-SK": {
+          "works": 122,
+          "text_status": {
+            "extracted": 121,
+            "no_text_layer": 1
+          }
+        },
+        "IN-TN": {
+          "works": 280,
+          "text_status": {
+            "extracted": 279,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-TR": {
+          "works": 124,
+          "text_status": {
+            "extracted": 124
+          }
+        },
+        "IN-TS": {
+          "works": 286,
+          "text_status": {
+            "extracted": 285,
+            "not_a_pdf": 1
+          }
+        },
+        "IN-UK": {
+          "works": 273,
+          "text_status": {
+            "extracted": 269,
+            "no_document": 4
+          }
+        },
+        "IN-UP": {
+          "works": 299,
+          "text_status": {
+            "extracted": 282,
+            "no_document": 14,
+            "no_text_layer": 3
+          }
+        },
+        "IN-WB": {
+          "works": 768,
+          "text_status": {
+            "extracted": 766,
+            "not_a_pdf": 2
+          }
+        }
+      }
+    },
+    "state_act_sections": {
+      "rows": 244384,
+      "structural_unit": {
+        "document": 1698,
+        "preamble": 7922,
+        "section": 234764
+      },
+      "documents": 9624,
+      "segmented": 7926,
+      "segmented_share": 0.8236,
+      "by_jurisdiction": {
+        "IN-AN": {
+          "documents": 64,
+          "segmented": 53,
+          "segmented_share": 0.8281
+        },
+        "IN-AP": {
+          "documents": 268,
+          "segmented": 249,
+          "segmented_share": 0.9291
+        },
+        "IN-AR": {
+          "documents": 135,
+          "segmented": 97,
+          "segmented_share": 0.7185
+        },
+        "IN-AS": {
+          "documents": 1020,
+          "segmented": 764,
+          "segmented_share": 0.749
+        },
+        "IN-BR": {
+          "documents": 270,
+          "segmented": 237,
+          "segmented_share": 0.8778
+        },
+        "IN-CG": {
+          "documents": 302,
+          "segmented": 210,
+          "segmented_share": 0.6954
+        },
+        "IN-CH": {
+          "documents": 312,
+          "segmented": 287,
+          "segmented_share": 0.9199
+        },
+        "IN-DH": {
+          "documents": 224,
+          "segmented": 171,
+          "segmented_share": 0.7634
+        },
+        "IN-DL": {
+          "documents": 122,
+          "segmented": 98,
+          "segmented_share": 0.8033
+        },
+        "IN-GA": {
+          "documents": 163,
+          "segmented": 156,
+          "segmented_share": 0.9571
+        },
+        "IN-GJ": {
+          "documents": 277,
+          "segmented": 239,
+          "segmented_share": 0.8628
+        },
+        "IN-HP": {
+          "documents": 221,
+          "segmented": 212,
+          "segmented_share": 0.9593
+        },
+        "IN-HR": {
+          "documents": 212,
+          "segmented": 168,
+          "segmented_share": 0.7925
+        },
+        "IN-JH": {
+          "documents": 161,
+          "segmented": 120,
+          "segmented_share": 0.7453
+        },
+        "IN-JK": {
+          "documents": 493,
+          "segmented": 465,
+          "segmented_share": 0.9432
+        },
+        "IN-KA": {
+          "documents": 329,
+          "segmented": 287,
+          "segmented_share": 0.8723
+        },
+        "IN-KL": {
+          "documents": 513,
+          "segmented": 375,
+          "segmented_share": 0.731
+        },
+        "IN-LA": {
+          "documents": 61,
+          "segmented": 57,
+          "segmented_share": 0.9344
+        },
+        "IN-MH": {
+          "documents": 348,
+          "segmented": 323,
+          "segmented_share": 0.9282
+        },
+        "IN-ML": {
+          "documents": 104,
+          "segmented": 74,
+          "segmented_share": 0.7115
+        },
+        "IN-MN": {
+          "documents": 168,
+          "segmented": 113,
+          "segmented_share": 0.6726
+        },
+        "IN-MP": {
+          "documents": 237,
+          "segmented": 147,
+          "segmented_share": 0.6203
+        },
+        "IN-MZ": {
+          "documents": 114,
+          "segmented": 86,
+          "segmented_share": 0.7544
+        },
+        "IN-NL": {
+          "documents": 228,
+          "segmented": 164,
+          "segmented_share": 0.7193
+        },
+        "IN-OD": {
+          "documents": 335,
+          "segmented": 282,
+          "segmented_share": 0.8418
+        },
+        "IN-PB": {
+          "documents": 274,
+          "segmented": 232,
+          "segmented_share": 0.8467
+        },
+        "IN-PY": {
+          "documents": 107,
+          "segmented": 105,
+          "segmented_share": 0.9813
+        },
+        "IN-RJ": {
+          "documents": 369,
+          "segmented": 324,
+          "segmented_share": 0.878
+        },
+        "IN-SK": {
+          "documents": 128,
+          "segmented": 77,
+          "segmented_share": 0.6016
+        },
+        "IN-TN": {
+          "documents": 303,
+          "segmented": 258,
+          "segmented_share": 0.8515
+        },
+        "IN-TR": {
+          "documents": 131,
+          "segmented": 92,
+          "segmented_share": 0.7023
+        },
+        "IN-TS": {
+          "documents": 286,
+          "segmented": 277,
+          "segmented_share": 0.9685
+        },
+        "IN-UK": {
+          "documents": 274,
+          "segmented": 195,
+          "segmented_share": 0.7117
+        },
+        "IN-UP": {
+          "documents": 298,
+          "segmented": 213,
+          "segmented_share": 0.7148
+        },
+        "IN-WB": {
+          "documents": 773,
+          "segmented": 719,
+          "segmented_share": 0.9301
+        }
+      }
+    },
+    "subordinate_legislation": {
+      "items": 48865,
+      "category": {
+        "Circulars": 5652,
+        "Notifications": 27137,
+        "Orders": 2649,
+        "Ordinances": 608,
+        "Regulations": 3107,
+        "Rules": 9384,
+        "Statutes": 328
+      },
+      "issued_date_unknown": 443,
+      "central_parents": 365,
+      "central_parents_resolved": 357,
+      "central_items_resolved": 21727,
+      "by_parent_jurisdiction": {
+        "IN-AN": {
+          "items": 209,
+          "category": {
+            "Circulars": 2,
+            "Notifications": 148,
+            "Orders": 2,
+            "Regulations": 18,
+            "Rules": 39
+          }
+        },
+        "IN-AR": {
+          "items": 326,
+          "category": {
+            "Notifications": 200,
+            "Orders": 2,
+            "Rules": 124
+          }
+        },
+        "IN-AS": {
+          "items": 34,
+          "category": {
+            "Rules": 34
+          }
+        },
+        "IN-BR": {
+          "items": 1196,
+          "category": {
+            "Notifications": 904,
+            "Orders": 28,
+            "Ordinances": 8,
+            "Regulations": 58,
+            "Rules": 198
+          }
+        },
+        "IN-CENTRAL": {
+          "items": 23814,
+          "category": {
+            "Circulars": 1782,
+            "Notifications": 12707,
+            "Orders": 719,
+            "Ordinances": 378,
+            "Regulations": 2554,
+            "Rules": 5508,
+            "Statutes": 166
+          }
+        },
+        "IN-CG": {
+          "items": 1126,
+          "category": {
+            "Circulars": 75,
+            "Notifications": 476,
+            "Orders": 31,
+            "Ordinances": 8,
+            "Regulations": 46,
+            "Rules": 442,
+            "Statutes": 48
+          }
+        },
+        "IN-CH": {
+          "items": 525,
+          "category": {
+            "Notifications": 330,
+            "Orders": 12,
+            "Regulations": 76,
+            "Rules": 107
+          }
+        },
+        "IN-DH": {
+          "items": 140,
+          "category": {
+            "Notifications": 71,
+            "Orders": 11,
+            "Regulations": 41,
+            "Rules": 17
+          }
+        },
+        "IN-DL": {
+          "items": 3820,
+          "category": {
+            "Circulars": 897,
+            "Notifications": 2144,
+            "Orders": 730,
+            "Regulations": 41,
+            "Rules": 8
+          }
+        },
+        "IN-GA": {
+          "items": 200,
+          "category": {
+            "Notifications": 119,
+            "Orders": 2,
+            "Regulations": 3,
+            "Rules": 76
+          }
+        },
+        "IN-GJ": {
+          "items": 246,
+          "category": {
+            "Notifications": 218,
+            "Orders": 2,
+            "Rules": 26
+          }
+        },
+        "IN-HP": {
+          "items": 52,
+          "category": {
+            "Notifications": 2,
+            "Ordinances": 2,
+            "Regulations": 2,
+            "Rules": 46
+          }
+        },
+        "IN-HR": {
+          "items": 696,
+          "category": {
+            "Circulars": 2,
+            "Notifications": 522,
+            "Ordinances": 12,
+            "Regulations": 11,
+            "Rules": 145,
+            "Statutes": 4
+          }
+        },
+        "IN-JH": {
+          "items": 700,
+          "category": {
+            "Circulars": 14,
+            "Notifications": 510,
+            "Orders": 31,
+            "Regulations": 18,
+            "Rules": 41,
+            "Statutes": 86
+          }
+        },
+        "IN-KA": {
+          "items": 981,
+          "category": {
+            "Notifications": 165,
+            "Ordinances": 105,
+            "Regulations": 13,
+            "Rules": 698
+          }
+        },
+        "IN-KL": {
+          "items": 32,
+          "category": {
+            "Notifications": 26,
+            "Regulations": 2,
+            "Rules": 4
+          }
+        },
+        "IN-LA": {
+          "items": 4,
+          "category": {
+            "Orders": 4
+          }
+        },
+        "IN-MH": {
+          "items": 914,
+          "category": {
+            "Notifications": 800,
+            "Orders": 4,
+            "Ordinances": 8,
+            "Regulations": 57,
+            "Rules": 37,
+            "Statutes": 8
+          }
+        },
+        "IN-MN": {
+          "items": 2,
+          "category": {
+            "Rules": 2
+          }
+        },
+        "IN-MP": {
+          "items": 2407,
+          "category": {
+            "Circulars": 173,
+            "Notifications": 1638,
+            "Orders": 52,
+            "Ordinances": 63,
+            "Regulations": 16,
+            "Rules": 457,
+            "Statutes": 8
+          }
+        },
+        "IN-MZ": {
+          "items": 36,
+          "category": {
+            "Notifications": 32,
+            "Orders": 4
+          }
+        },
+        "IN-NL": {
+          "items": 2,
+          "category": {
+            "Ordinances": 2
+          }
+        },
+        "IN-OD": {
+          "items": 245,
+          "category": {
+            "Circulars": 5,
+            "Notifications": 206,
+            "Orders": 2,
+            "Rules": 32
+          }
+        },
+        "IN-PB": {
+          "items": 1508,
+          "category": {
+            "Circulars": 14,
+            "Notifications": 1115,
+            "Orders": 68,
+            "Ordinances": 6,
+            "Regulations": 46,
+            "Rules": 258,
+            "Statutes": 1
+          }
+        },
+        "IN-RJ": {
+          "items": 1617,
+          "category": {
+            "Circulars": 134,
+            "Notifications": 1098,
+            "Orders": 27,
+            "Ordinances": 4,
+            "Regulations": 11,
+            "Rules": 343
+          }
+        },
+        "IN-SK": {
+          "items": 6,
+          "category": {
+            "Rules": 6
+          }
+        },
+        "IN-TN": {
+          "items": 695,
+          "category": {
+            "Notifications": 210,
+            "Orders": 26,
+            "Ordinances": 4,
+            "Regulations": 38,
+            "Rules": 417
+          }
+        },
+        "IN-TR": {
+          "items": 976,
+          "category": {
+            "Circulars": 181,
+            "Notifications": 607,
+            "Orders": 92,
+            "Regulations": 10,
+            "Rules": 80,
+            "Statutes": 6
+          }
+        },
+        "IN-TS": {
+          "items": 44,
+          "category": {
+            "Rules": 44
+          }
+        },
+        "IN-UK": {
+          "items": 2,
+          "category": {
+            "Rules": 2
+          }
+        },
+        "IN-UP": {
+          "items": 4740,
+          "category": {
+            "Circulars": 2373,
+            "Notifications": 1329,
+            "Orders": 800,
+            "Ordinances": 8,
+            "Regulations": 46,
+            "Rules": 183,
+            "Statutes": 1
+          }
+        },
+        "IN-WB": {
+          "items": 1570,
+          "category": {
+            "Notifications": 1560,
+            "Rules": 10
+          }
+        }
+      }
+    }
+  },
+  "mirror": {
+    "records": 34524,
+    "state_records": 20072,
+    "stub_records": 11315,
+    "other_records": 3137
   },
   "files": {
     "indian_central_acts.parquet": {
@@ -3765,8 +4828,198 @@
     },
     "indian_act_section_versions.parquet": {
       "size_bytes": 8887582,
-      "sha256": "e14d156efb7935326d5601a0401312c76281b0af9beac3631d1ab7705566a286",
+      "sha256": "ba40d074f5e4970cf62a814ac4c463f1c1bcdcaad9e542b0d47b338267c1ece6",
       "rows": 64172
+    },
+    "indian_state_act_documents.parquet": {
+      "size_bytes": 1320359,
+      "sha256": "aafae2efdec9e715098dd9df6f77de3951133757d3094e98815af99eeb69a46c",
+      "rows": 9999
+    },
+    "indian_state_acts.parquet": {
+      "size_bytes": 1266801,
+      "sha256": "d95938c3d5d79f1f1bfad8b3b924c49f423507dfbbfbc5c2b8a8e78907e782b1",
+      "rows": 9170
+    },
+    "indian_state_act_sections/IN-AN.parquet": {
+      "size_bytes": 1357130,
+      "sha256": "af0e792933197aa4a5f9db2b1828e99239542defc32dde97408e198d2e68f004",
+      "rows": 4028
+    },
+    "indian_state_act_sections/IN-AP.parquet": {
+      "size_bytes": 1715540,
+      "sha256": "042249069a937a1596b19a327c95f4564a15a705c1cdcb7b5b2d93eea325ebc7",
+      "rows": 7013
+    },
+    "indian_state_act_sections/IN-AR.parquet": {
+      "size_bytes": 1354966,
+      "sha256": "6e049e666c7c5423e71d40b88bc9cf718dfc0d3872df53964c7a777cda8f9f57",
+      "rows": 3363
+    },
+    "indian_state_act_sections/IN-AS.parquet": {
+      "size_bytes": 3234718,
+      "sha256": "e8c548db3c7050c1d8bd1b4322991cd5ba69bd7612cd73c029baba3983ff6189",
+      "rows": 8803
+    },
+    "indian_state_act_sections/IN-BR.parquet": {
+      "size_bytes": 2028585,
+      "sha256": "d08c58af6e1b7fa1ca5bde15d0acb660d552a77162b33fb33cca4dfd2e41c58e",
+      "rows": 4248
+    },
+    "indian_state_act_sections/IN-CG.parquet": {
+      "size_bytes": 6121477,
+      "sha256": "bda5171b401cfd79c39f8936f00fc94e0d5f974a9523c6a63b846fa77a8b62d6",
+      "rows": 7333
+    },
+    "indian_state_act_sections/IN-CH.parquet": {
+      "size_bytes": 5006020,
+      "sha256": "82f3c901f7b8c6fb3074b7c7a661341c971d908cbcf4951f8e073d0953379b8f",
+      "rows": 18634
+    },
+    "indian_state_act_sections/IN-DH.parquet": {
+      "size_bytes": 3514678,
+      "sha256": "2d5ca6ae3a3cb9c3afc59d1cab37b9d0f1715ccc932e9c0ac3de575e3e8b0eec",
+      "rows": 7519
+    },
+    "indian_state_act_sections/IN-DL.parquet": {
+      "size_bytes": 2308211,
+      "sha256": "987f48319769e60c443b03468ebf61cd0a385dc9c3893ae156ffa3bc6cb8eead",
+      "rows": 4825
+    },
+    "indian_state_act_sections/IN-GA.parquet": {
+      "size_bytes": 2095133,
+      "sha256": "cfa5916f5e44ede98f53c23ab3b6dc0245010e85f7b6c9ec51e641ab0f90b018",
+      "rows": 6033
+    },
+    "indian_state_act_sections/IN-GJ.parquet": {
+      "size_bytes": 3247081,
+      "sha256": "b82b8c476e3a2ac5592f27912d4c3d2de3bcc85a8f9fcd0c57c3b101f114f398",
+      "rows": 9423
+    },
+    "indian_state_act_sections/IN-HP.parquet": {
+      "size_bytes": 1415572,
+      "sha256": "e2957e39f06bd82cb8e29c60ae1aafd7bd9b5eab6fbf02ae395082026f4712df",
+      "rows": 6035
+    },
+    "indian_state_act_sections/IN-HR.parquet": {
+      "size_bytes": 2458374,
+      "sha256": "64d779176f059c57f9ae7ca676e4f40a1546e5f4372b8845252c2540e44726ac",
+      "rows": 5253
+    },
+    "indian_state_act_sections/IN-JH.parquet": {
+      "size_bytes": 2685038,
+      "sha256": "d4fbf8437c1a0b50d23526aca711ea5f23ac105dc5a610b8c76c9665fc05be02",
+      "rows": 5626
+    },
+    "indian_state_act_sections/IN-JK.parquet": {
+      "size_bytes": 3379596,
+      "sha256": "1263371cdc9cf4b6e9934e8990ae049e1eb55823270d9bd433f2cdc2abc0fe91",
+      "rows": 15753
+    },
+    "indian_state_act_sections/IN-KA.parquet": {
+      "size_bytes": 3598216,
+      "sha256": "58522b7ea5adadb9a31b0fcec1d3bddf016d52bc3024f56a485659f0440b6a20",
+      "rows": 13019
+    },
+    "indian_state_act_sections/IN-KL.parquet": {
+      "size_bytes": 4625084,
+      "sha256": "904643c8040f0d81f8987c56768103761be813d7ddbba4fe83dbf68f063a8080",
+      "rows": 8385
+    },
+    "indian_state_act_sections/IN-LA.parquet": {
+      "size_bytes": 456379,
+      "sha256": "db1ad51b51c6bbc47d6205aa5ed2e0887f0604d91a2364dbe64a587589488a63",
+      "rows": 2118
+    },
+    "indian_state_act_sections/IN-MH.parquet": {
+      "size_bytes": 4885098,
+      "sha256": "0087c3da1fd5e36fdc0afc209968f690eb2fd3a52baa1e7888740bad378398ec",
+      "rows": 12531
+    },
+    "indian_state_act_sections/IN-ML.parquet": {
+      "size_bytes": 587463,
+      "sha256": "65c75e5b4fbf62d54bd11a448081e89fe4df2e28802581bf660234a7a53b4e2f",
+      "rows": 2173
+    },
+    "indian_state_act_sections/IN-MN.parquet": {
+      "size_bytes": 901171,
+      "sha256": "2fc9873c4d48dde6100fac308f0001ca2016b34f98fa864dfc0ce5addb5b9c9b",
+      "rows": 1306
+    },
+    "indian_state_act_sections/IN-MP.parquet": {
+      "size_bytes": 4050811,
+      "sha256": "885c5370bf56a61151399920712c1cd4d644b3124aa0136fba5681f97998283f",
+      "rows": 4894
+    },
+    "indian_state_act_sections/IN-MZ.parquet": {
+      "size_bytes": 398169,
+      "sha256": "3831b21e0c1829c2aecb152486863619e8d825746e84dcb5be868125d152e9f7",
+      "rows": 1670
+    },
+    "indian_state_act_sections/IN-NL.parquet": {
+      "size_bytes": 1078988,
+      "sha256": "1a0c4982e71d2c51ba50dee7570d7ab131c37c05bd3a0766343bda709dbb2871",
+      "rows": 2827
+    },
+    "indian_state_act_sections/IN-OD.parquet": {
+      "size_bytes": 2339805,
+      "sha256": "18c9a6b51de9343ed0a2ff5ccd8bf2ec93422c6f454906966ae3024b59754ab0",
+      "rows": 6175
+    },
+    "indian_state_act_sections/IN-PB.parquet": {
+      "size_bytes": 3933873,
+      "sha256": "aa521b73cdddc3db49d639a33ce186e35d9ba9d42a7dee9eadade3053ab86648",
+      "rows": 8281
+    },
+    "indian_state_act_sections/IN-PY.parquet": {
+      "size_bytes": 1358085,
+      "sha256": "3a355d29671d1d24f43859a1ee7cce32a3d918cf36270173003781c76239bcc7",
+      "rows": 4218
+    },
+    "indian_state_act_sections/IN-RJ.parquet": {
+      "size_bytes": 4466356,
+      "sha256": "d203e5ebcfa7644ebe3819664adbf99ff6f05b5a6e2f7cbb0a0eda59d68f8571",
+      "rows": 11103
+    },
+    "indian_state_act_sections/IN-SK.parquet": {
+      "size_bytes": 1491099,
+      "sha256": "ef49c912bfb95d151cb7baff3aa3ecdd419f8f3babc0ebc784b223174ea64996",
+      "rows": 1325
+    },
+    "indian_state_act_sections/IN-TN.parquet": {
+      "size_bytes": 3689177,
+      "sha256": "56046b855879ed4ea57603951ab42b093528d4c013306fc2849d668fc3583e76",
+      "rows": 9481
+    },
+    "indian_state_act_sections/IN-TR.parquet": {
+      "size_bytes": 1507038,
+      "sha256": "903e654e90a97c6201b6429aeb10298f514309e036d732361c6633ada37aa9f3",
+      "rows": 4035
+    },
+    "indian_state_act_sections/IN-TS.parquet": {
+      "size_bytes": 2233329,
+      "sha256": "9e2f303ac45e554299b9b216e3a78d8fc4efcc556b23d1b33ba47da736b709f0",
+      "rows": 8953
+    },
+    "indian_state_act_sections/IN-UK.parquet": {
+      "size_bytes": 3762188,
+      "sha256": "fd363870e5402526bbc386792320847077c87b9060b0e1c17545e158379a01a8",
+      "rows": 4845
+    },
+    "indian_state_act_sections/IN-UP.parquet": {
+      "size_bytes": 4018410,
+      "sha256": "150f95fb16932e137d7236e1963ca2e50e4b86673adccd7deb5540fad8dda93f",
+      "rows": 6894
+    },
+    "indian_state_act_sections/IN-WB.parquet": {
+      "size_bytes": 5104621,
+      "sha256": "4bad3c0c0d03b4bd59f3ef89f33905b063e537aa6400412942fd78bbe5535bda",
+      "rows": 16262
+    },
+    "subordinate_legislation.parquet": {
+      "size_bytes": 3264884,
+      "sha256": "5a7468b170eb4d6f12e012b706adf7b9a21f6fa2d9fd67468c4db27a5926b207",
+      "rows": 48865
     },
     "indian_central_acts_complete.jsonl.gz": {
       "size_bytes": 10678452,

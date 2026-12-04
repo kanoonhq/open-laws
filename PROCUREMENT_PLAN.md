@@ -17,7 +17,7 @@
 - Repeal is a boolean (`is_repealed`) with no repeal, commencement or savings dates; 697 of 861 Acts carry the fallback category `general`.
 - Footnotes are anchored to India Code page numbers (`Page N`), not to sections.
 
-Beyond Central Acts, Indian statutory law comprises an *estimated* **15,000–22,000 State Acts, 100,000+ subordinate rules/regulations/notifications, and amendment chains dating from the 1830s to 2026**. These figures are unverified estimates and will be replaced by the Phase 0 source census.
+Beyond Central Acts, Indian statutory law comprises an *estimated* **15,000–22,000 State Acts, 100,000+ subordinate rules/regulations/notifications, and amendment chains dating from the 1830s to 2026**. These figures are unverified estimates. The v0.4.0 census of India Code (through its mirror, §4) found far fewer: **9,170 State works in 35 States and UTs and 48,865 subordinate instruments** listed under State and Central Acts. India Code holds only part of each State's statute book, so the gap to the estimates is the work left for State portals and Gazettes (Phase 4).
 
 This document outlines the engineering architecture and procurement pipeline executed directly within this repository to expand `open-laws` into the complete, authoritative, and point-in-time statutory corpus of India.
 
@@ -317,16 +317,16 @@ Footnotes record *that* a provision changed and when, but only ~27% quote the re
 - **Milestone**: Release **v0.3.0**.
 
 ### Phase 2: India Code State Acts Crawler (Wave 1: Top 6 Commercial Jurisdictions)
-- **Scope**: Ingest primary State Acts for India's 6 largest commercial and litigation jurisdictions. Act counts below are rough estimates, to be replaced by Phase 0 census figures:
-  1. Maharashtra (`IN-MH`) — ~900 (MCOCA, Maharashtra Police Act (formerly Bombay Police Act), Maharashtra Land Revenue Code, etc.)
-  2. National Capital Territory of Delhi (`IN-DL`) — ~350 (Delhi Rent Control, Delhi Excise)
-  3. Karnataka (`IN-KA`) — ~800 (Karnataka Land Revenue, Karnataka Police Act)
-  4. Uttar Pradesh (`IN-UP`) — ~1,100 (UP Revenue Code, UP Gangsters Act, UP Urban Buildings Regulation)
-  5. Tamil Nadu (`IN-TN`) — ~950 (TN Land Reforms, TN Prohibition, TN Buildings Lease & Rent Control)
-  6. West Bengal (`IN-WB`) — ~850 (WB Land Reforms, WB Premises Tenancy Act)
+- **Scope**: Ingest primary State Acts for India's 6 largest commercial and litigation jurisdictions. Counts are the v0.4.0 census of India Code works (in brackets, the earlier rough estimate):
+  1. Maharashtra (`IN-MH`) — 336 [~900] (MCOCA, Maharashtra Police Act (formerly Bombay Police Act), Maharashtra Land Revenue Code, etc.)
+  2. National Capital Territory of Delhi (`IN-DL`) — 123 [~350] (Delhi Rent Control, Delhi Excise)
+  3. Karnataka (`IN-KA`) — 325 [~800] (Karnataka Land Revenue, Karnataka Police Act)
+  4. Uttar Pradesh (`IN-UP`) — 299 [~1,100] (UP Revenue Code, UP Gangsters Act, UP Urban Buildings Regulation)
+  5. Tamil Nadu (`IN-TN`) — 280 [~950] (TN Land Reforms, TN Prohibition, TN Buildings Lease & Rent Control)
+  6. West Bengal (`IN-WB`) — 768 [~850] (WB Land Reforms, WB Premises Tenancy Act)
 - **Pre-reorganisation laws**: Bombay Acts still in force in Maharashtra and Gujarat are linked through `jurisdictions.inherited_laws_from`.
 - **Language**: record `authoritative_language` per Act; capture the Hindi original and the Art. 348(3) English translation where both exist (relevant from Wave 1 for UP).
-- **Crawler**: `scripts/crawlers/indiacode_crawler.py` with persistent disk cache in `.cache/indiacode/`.
+- **Crawler**: India Code refuses the project crawler (HTTP 403), so v0.4.0 reads a checksummed public mirror of it instead: `scripts/crawlers/mirror.py`, cache in `.cache/mirror/`. All States and UTs India Code lists were taken at once, not Wave 1 only.
 - **Output**: `data/indian_state_acts.parquet` & `data/indian_state_act_sections.parquet`.
 - **Milestone**: Release **v0.4.0**.
 
