@@ -176,3 +176,10 @@ def test_a_pdf_without_a_text_record_fails_the_build(tmp_path: Path) -> None:
     assert "2 State Act PDFs have no text record" in result.stderr
     assert f"{'88' * 32}, {'99' * 32}" in result.stderr
     assert not (tmp_path / "out" / "manifest.json").exists()
+
+
+def test_a_text_record_of_a_body_that_is_not_a_pdf_is_status_not_a_pdf() -> None:
+    from enrich.state_act_documents import classify_text
+
+    assert classify_text({"text": None, "not_pdf": True, "error": "not a PDF: b'<html>'"}) == {
+        "text_source": "none", "text_status": "not_a_pdf", "language": None, "is_art_348_translation": False}

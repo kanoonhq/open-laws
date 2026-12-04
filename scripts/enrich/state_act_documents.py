@@ -11,7 +11,9 @@ records into works).
   the text itself is not published here (indian_state_act_sections holds it).
   A PDF without a text record fails the build: extract it first
   (scripts/extract_mirror_texts.py). A text record whose extraction failed
-  (text null, with an error) is text_status extraction_failed.
+  (text null, with an error) is text_status extraction_failed; one whose file
+  is not a PDF at all (not_pdf: India Code's error page, kept by the mirror
+  under a PDF name) is text_status not_a_pdf.
 - segmentation, section_count and text_chars (the length of the normalised
   text the segmenter tiles) come from enrich/segment.py, whose memoised result
   the sections stage reuses.
@@ -72,7 +74,8 @@ def classify_text(record: Row) -> Row:
     document from its text record."""
     text = record.get("text")
     if text is None:
-        return {"text_source": "none", "text_status": "extraction_failed", "language": None,
+        status = "not_a_pdf" if record.get("not_pdf") else "extraction_failed"
+        return {"text_source": "none", "text_status": status, "language": None,
                 "is_art_348_translation": False}
     if not text.strip():
         source = "none"

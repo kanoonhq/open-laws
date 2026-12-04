@@ -44,7 +44,7 @@ KIND_WORD = re.compile(r"\b(act|adhiniyam|ordinance|adhyadesh|regulations?|viniy
 DOC_TYPES = {"ordinance": "ordinance", "adhyadesh": "ordinance", "regulation": "regulation",
              "regulations": "regulation", "viniyam": "regulation", "rule": "rule", "rules": "rule"}
 # Best first: a work's text_status is its best document's; no_document when it has none.
-TEXT_STATUSES = ("extracted", "legacy_font", "no_text_layer", "extraction_failed", "no_document")
+TEXT_STATUSES = ("extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf", "no_document")
 
 STRING, INT32, BOOL = pa.string(), pa.int32(), pa.bool_()
 PROVENANCE = [("source_url", STRING), ("pdf_url", STRING), ("mirror_url", STRING), ("source_sha256", STRING)]

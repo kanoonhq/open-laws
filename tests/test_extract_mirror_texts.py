@@ -140,3 +140,13 @@ def test_select_chooses_which_pdfs_are_extracted(tmp_path: Path) -> None:
     cache = mirror_cache(tmp_path, [state], central=[central])
     assert run(cache, "--select", "central") == 0
     assert sorted(p.name for p in (cache / "texts").iterdir()) == [f"{sha(central)}.json"]
+
+
+def test_a_body_that_is_not_a_pdf_is_flagged_without_running_poppler(tmp_path: Path) -> None:
+    # The mirror stores India Code's error page under a PDF name for some records.
+    page = b"<html><b><center>The Problem may be due to 500 Server Error/404 Page Not Found.</center></b></html>"
+    cache = mirror_cache(tmp_path, [page])
+    assert run(cache) == 0
+    record = text_record(cache, page)
+    assert (record["text"], record["not_pdf"]) == (None, True)
+    assert record["error"].startswith("not a PDF: b'<html>")

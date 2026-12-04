@@ -220,7 +220,7 @@ v0.4.0 adds the Acts of every State and Union territory on India Code (36 jurisd
 | Column | Values |
 | :--- | :--- |
 | `text_source` | `born_digital`, `ocr_layer` (the PDF producer or creator names OCR software), `none` |
-| `text_status` | `extracted`; `no_text_layer` (under 200 non-space characters: a scan with no text layer); `legacy_font` (pre-Unicode Devanagari fonts, unreadable as text); `extraction_failed` (the extractor could not read the PDF). Every PDF has a text record (the build fails otherwise); a work's `text_status` is `no_document` only when it has no PDF |
+| `text_status` | `extracted`; `no_text_layer` (under 200 non-space characters: a scan with no text layer); `legacy_font` (pre-Unicode Devanagari fonts, unreadable as text); `extraction_failed` (the extractor could not read the PDF); `not_a_pdf` (the mirror holds India Code's "500 Server Error/404" page in place of the PDF). Every PDF has a text record (the build fails otherwise); a work's `text_status` is `no_document` only when it has no PDF |
 | `language` | `en`, `hi` or `mixed`, from letter counts |
 | `is_art_348_translation` | the text is an English translation published under Article 348(3), so the authoritative text is in another language |
 | `segmentation`, `section_count` | `segmented` with its section count, or `unsegmented` |

@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crawlers.mirror import SELECTIONS, cached_pdf, read_records, select_pdfs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+PDF_HEADER_WINDOW = 1024  # readers accept %PDF anywhere in the first 1 KiB
 INFO_LINE = re.compile(r"([^:]+):\s*(.*)")
 
 
@@ -57,9 +58,14 @@ def pdf_info(pdf: Path) -> dict[str, str]:
 
 
 def extract(pdf: Path, sha256: str, extractor: str) -> dict:
-    """The text record of one PDF; a poppler failure gives text null + error."""
+    """The text record of one PDF; a poppler failure gives text null + error,
+    and a body with no %PDF header (the mirror keeps India Code's error page
+    under a PDF name for some records) gives text null + not_pdf, unparsed."""
     record: dict = {"sha256": sha256, "pages": None, "producer": None, "creator": None,
                     "extractor": extractor, "text": None}
+    head = pdf.read_bytes()[:PDF_HEADER_WINDOW]
+    if b"%PDF" not in head:
+        return {**record, "not_pdf": True, "error": f"not a PDF: {head[:40]!r}"}
     try:
         info = pdf_info(pdf)
         record["pages"] = int(info["Pages"]) if info.get("Pages") else None

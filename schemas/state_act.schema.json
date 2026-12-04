@@ -35,8 +35,8 @@
     "document_count": {"type": "integer", "minimum": 0, "description": "Rows of indian_state_act_documents for this work"},
     "section_count": {"type": "integer", "minimum": 0, "description": "The largest section_count of the work's documents (they are versions of the work, not parts); 0 when none is segmented"},
     "text_status": {
-      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed", "no_document"],
-      "description": "Best text_status among its documents (extracted > legacy_font > no_text_layer > extraction_failed); no_document only when it has no PDF"
+      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf", "no_document"],
+      "description": "Best text_status among its documents (extracted > legacy_font > no_text_layer > extraction_failed > not_a_pdf); no_document only when it has no PDF"
     },
     "source_url": {"type": "string", "pattern": "^https://www\\.indiacode\\.nic\\.in/", "description": "India Code handle of its lowest DSpace item; for a work without a PDF, the India Code page its record was listed on"},
     "pdf_url": {"type": ["string", "null"], "description": "India Code bitstream URL of that item's PDF"},

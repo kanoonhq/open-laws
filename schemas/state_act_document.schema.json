@@ -29,8 +29,8 @@
       "description": "ocr_layer when the producer or creator names OCR software, born_digital when the text layer is otherwise non-empty, none when there is no text"
     },
     "text_status": {
-      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed"],
-      "description": "extracted; no_text_layer (fewer than 200 non-space characters); legacy_font (most letters in Latin-1/Latin Extended and no Unicode Devanagari: a pre-Unicode font); extraction_failed (the text record has no text, only the extractor's error). Every PDF has a text record: the build fails otherwise"
+      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf"],
+      "description": "extracted; no_text_layer (fewer than 200 non-space characters); legacy_font (most letters in Latin-1/Latin Extended and no Unicode Devanagari: a pre-Unicode font); extraction_failed (the text record has no text, only the extractor's error); not_a_pdf (the mirror's file is not a PDF: India Code's error page stored under a PDF name). Every PDF has a text record: the build fails otherwise"
     },
     "language": {
       "type": ["string", "null"], "enum": ["en", "hi", "mixed", null],
