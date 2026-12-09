@@ -47,6 +47,8 @@ MIRROR_TEXTS = "mirror_texts"
 V040 = (0, 4, 0)
 # The first with the Central supplement: mirror Central Acts the v0.1.1 corpus lacks.
 V050 = (0, 5, 0)
+# The first with the text of the subordinate legislation PDFs.
+V060 = (0, 6, 0)
 
 
 @dataclass(frozen=True)

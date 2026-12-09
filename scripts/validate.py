@@ -62,6 +62,7 @@ from enrich import state_act_sections as state_act_sections_stage
 from enrich import state_acts as state_acts_stage
 from enrich import state_amendments as state_amendments_stage
 from enrich import subordinate_legislation as subordinate_stage
+from enrich import subordinate_texts as subordinate_texts_stage
 from enrich.dates import calendar_date
 from enrich.registry import DERIVED_TABLES
 from jsonschema import Draft202012Validator
@@ -548,6 +549,7 @@ STATE_IDS = {
     central_supplement_stage.FILE: "work_id",
     central_supplement_stage.DOCUMENTS_FILE: "document_id",
     central_supplement_sections_stage.FILE: "id",
+    subordinate_texts_stage.FILE: "source_sha256",
 }
 # The mirror tables: (works, documents, section rows) of the State Acts and of
 # the Central supplement (v0.5.0), and whether their rows are IN-CENTRAL.
@@ -650,6 +652,25 @@ def subordinate_parent_errors(tables: dict[str, Rows]) -> list[str]:
     return bad
 
 
+def subordinate_text_errors(tables: dict[str, Rows]) -> list[str]:
+    """Every subordinate text is the PDF of a subordinate item, item_count is
+    the items that list it, and text is set (text_chars its length) exactly
+    when text_status is extracted."""
+    listed = Counter(i["source_sha256"] for i in tables[subordinate_stage.FILE])
+    bad = []
+    for t in tables.get(subordinate_texts_stage.FILE, []):
+        sha, text = t["source_sha256"], t["text"]
+        if sha not in listed:
+            bad.append(f"{sha}: not the source_sha256 of a subordinate item")
+        elif t["item_count"] != listed[sha]:
+            bad.append(f"{sha}: item_count {t['item_count']} but {listed[sha]} items list it")
+        if (text is not None) != (t["text_status"] == "extracted"):
+            bad.append(f"{sha}: text_status {t['text_status']} with text {'set' if text else 'null'}")
+        if t["text_chars"] != (None if text is None else len(text)):
+            bad.append(f"{sha}: text_chars {t['text_chars']} is not the length of text")
+    return bad
+
+
 def check_state_tables(tables: dict[str, Rows]) -> list[str]:
     """The v0.4.0 rules for the State Act and subordinate tables."""
     errors = report("State Act and subordinate IDs are unique", state_id_errors(tables))
@@ -661,6 +682,7 @@ def check_state_tables(tables: dict[str, Rows]) -> list[str]:
     errors += report("mirror_url agrees with source_sha256", mirror_url_errors(tables))
     errors += report("Subordinate items resolve to their parent State work or Central Act",
                      subordinate_parent_errors(tables))
+    errors += report("Subordinate texts are the PDFs of subordinate items", subordinate_text_errors(tables))
     return errors
 
 

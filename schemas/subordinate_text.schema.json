@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SubordinateText",
+  "description": "The machine-extracted text of one PDF that subordinate_legislation.parquet lists (v0.6.0), joined to its items on source_sha256. Text fields come from the text record texts/{sha256}.json, never from the PDF at build time. Machine-extracted: not a verbatim or authoritative copy",
+  "type": "object",
+  "required": [
+    "source_sha256", "item_count", "pages", "producer", "creator", "extractor", "text_source", "text_status",
+    "language", "text_chars", "text", "mirror_url"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the PDF: subordinate_legislation.source_sha256 of the items that list it"},
+    "item_count": {"type": "integer", "minimum": 1, "description": "Subordinate items that list this PDF"},
+    "pages": {"type": ["integer", "null"], "description": "Page count from the text record"},
+    "producer": {"type": ["string", "null"], "description": "PDF Producer from the text record"},
+    "creator": {"type": ["string", "null"], "description": "PDF Creator from the text record"},
+    "extractor": {"type": ["string", "null"], "description": "Text extractor and version (e.g. pdftotext 26.11.0), from the text record"},
+    "text_source": {
+      "type": "string", "enum": ["born_digital", "ocr_layer", "none"],
+      "description": "ocr_layer when the producer or creator names OCR software, born_digital when the text layer is otherwise non-empty, none when there is no text"
+    },
+    "text_status": {
+      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf"],
+      "description": "As for State Act documents: extracted; no_text_layer (fewer than 200 non-space characters, e.g. a scanned image); legacy_font (a pre-Unicode font); extraction_failed; not_a_pdf (India Code's error page under a PDF name)"
+    },
+    "language": {
+      "type": ["string", "null"], "enum": ["en", "hi", "mixed", null],
+      "description": "en (Latin >= 90% of letters), hi (Devanagari >= 90%), else mixed; null unless text_status is extracted"
+    },
+    "text_chars": {"type": ["integer", "null"], "minimum": 0, "description": "Length of text; null unless text_status is extracted"},
+    "text": {"type": ["string", "null"], "description": "The whitespace-normalised extracted text; null unless text_status is extracted"},
+    "mirror_url": {"type": "string", "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror"}
+  }
+}
