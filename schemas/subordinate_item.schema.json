@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SubordinateItem",
+  "description": "One rule, notification, circular, regulation, order, ordinance or statute India Code lists under an Act (spec #20): a catalogue entry, metadata only, from an other_links entry of the India Code mirror. One row per distinct (parent, PDF, category, date, title)",
+  "type": "object",
+  "required": [
+    "id", "parent_jurisdiction", "parent_work_id", "parent_act_id", "parent_title", "category", "issued_date",
+    "title", "pdf_url", "mirror_url", "source_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^in-[a-z-]+/[a-z]+/[0-9]+/[0-9]+[a-z]?~(notifications|rules|circulars|regulations|orders|ordinances|statutes)/[0-9a-f]{16}(-[0-9]+)?$",
+      "description": "{parent_id}~{category}/{sha256[:16]}; -2, -3, ... for further items of the same parent, category and PDF, in (date, title) order. parent_id is the State work_id, or in-central/act/{year}/{number} for a Central Act"
+    },
+    "parent_jurisdiction": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+|CENTRAL)$", "description": "The parent's jurisdiction: the State work's, or IN-CENTRAL"},
+    "parent_work_id": {"type": ["string", "null"], "description": "indian_state_acts.work_id of a State parent; null for a Central parent"},
+    "parent_act_id": {"type": ["string", "null"], "pattern": "^A[0-9]{4}-[0-9]+$", "description": "indian_central_acts.act_id of a Central parent, matched on Act Year and Act Number; null when unresolved or a State parent"},
+    "parent_title": {"type": "string", "description": "The parent's Short Title in the mirror metadata (identifies an unresolved Central parent)"},
+    "category": {"type": "string", "enum": ["Notifications", "Rules", "Circulars", "Regulations", "Orders", "Ordinances", "Statutes"], "description": "India Code's section of the Act page the item is listed under"},
+    "issued_date": {"type": ["string", "null"], "format": "date", "description": "ISO date from the listed DD-MM-YYYY date; null when it is not one calendar date (e.g. a bare year)"},
+    "title": {"type": ["string", "null"], "description": "The item's title as listed"},
+    "pdf_url": {"type": ["string", "null"], "description": "India Code ViewFileUploaded URL of the PDF, as listed"},
+    "mirror_url": {"type": "string", "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path)"},
+    "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the PDF"}
+  }
+}

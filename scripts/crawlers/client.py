@@ -9,13 +9,16 @@ portal:
   session before each retry;
 - an honest User-Agent naming the project repo. A browser User-Agent is
   refused, never spoofed.
-Redirects are not followed: a 3xx is returned (and cached) as it is.
+Redirects are not followed: a 3xx is returned (and cached) as it is. A URL is
+sent exactly as given (a signed query must keep its order) but cached under its
+normalised form.
 The clock and RNG are injectable, so tests run without real sleeps.
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import random
 import threading
@@ -26,7 +29,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urldefrag, urlencode, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 from crawlers import warc
@@ -146,15 +149,21 @@ class PoliteClient:
     def get(self, url: str) -> Response:
         """The response for url: from the cache, else from the network under
         the politeness policy. Raises RobotsDisallowed or RetryExhausted."""
-        url = normalise_url(url)
+        wire, url = urldefrag(url).url, normalise_url(url)  # sent as given, keyed normalised
         if (cached := self._from_cache(url)) is not None:
             return cached
         if not self._robots(url).can_fetch(self.user_agent, url):
             raise RobotsDisallowed(url)
         # Fetching robots.txt may have just cached url itself.
-        return self._from_cache(url) or self._fetch(url)
+        return self._from_cache(url) or self._fetch(url, wire)
 
     # --- cache -----------------------------------------------------------------
+
+    @staticmethod
+    def body_path(cache_dir: Path, sha256: str) -> Path:
+        """Where a client caching in cache_dir keeps the body with this SHA-256
+        (bodies are content-addressed, so this needs no request)."""
+        return Path(cache_dir) / "bodies" / sha256
 
     def _meta_path(self, url: str) -> Path:
         return self.cache_dir / "responses" / f"{request_key('GET', url)}.json"
@@ -164,7 +173,7 @@ class PoliteClient:
         if not meta_path.exists():
             return None
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        body_path = self.cache_dir / "bodies" / meta["sha256"]
+        body_path = self.body_path(self.cache_dir, meta["sha256"])
         if not body_path.exists():
             return None
         return Response(url=url, status=meta["status"], reason=meta["reason"],
@@ -173,7 +182,7 @@ class PoliteClient:
                         warc_file=meta["warc_file"], from_cache=True)
 
     def _store(self, response: Response) -> None:
-        body_path = self.cache_dir / "bodies" / response.sha256
+        body_path = self.body_path(self.cache_dir, response.sha256)
         write_atomic(body_path, response.body)
         meta = {
             "url": response.url,
@@ -223,7 +232,8 @@ class PoliteClient:
                     self.clock.sleep(wait)
             host.last_start = self.clock.monotonic()
 
-    def _fetch(self, url: str) -> Response:
+    def _fetch(self, url: str, wire: str | None = None) -> Response:
+        """Fetch wire (default url) and record it under url, its normalised form."""
         host = self._host(url)
         failure = ""
         for pause in (*self.backoff, None):
@@ -231,8 +241,8 @@ class PoliteClient:
             with host.slots:
                 self._pace(host)
                 try:
-                    status, reason, headers, body = self._send(url)
-                except (urllib.error.URLError, OSError) as exc:
+                    status, reason, headers, body = self._send(wire or url)
+                except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
                     failure = f"no response ({exc})"
                 else:
                     if status not in RETRY_STATUSES:

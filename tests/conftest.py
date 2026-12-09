@@ -25,6 +25,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "v0.1.1"
+# Hand-made India Code mirror inputs: meta/*.jsonl + texts/{sha256}.json.
+MIRROR_DIR = Path(__file__).resolve().parent / "fixtures" / "mirror"
 BUILD = ROOT / "scripts" / "build_dataset.py"
 VALIDATE = ROOT / "scripts" / "validate.py"
 FIXED_TIMESTAMP = "2026-01-01T00:00:00+00:00"
@@ -58,13 +60,14 @@ def write_input_dir(tables: dict[str, Rows], input_dir: Path) -> Path:
 
 
 def run_build(
-    input_dir: Path, output_dir: Path, timestamp: str = FIXED_TIMESTAMP
+    input_dir: Path, output_dir: Path, timestamp: str = FIXED_TIMESTAMP,
+    mirror_dir: Path = MIRROR_DIR, check: bool = True, extra_args: list[str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run the build CLI; raises on a non-zero exit."""
+    """Run the build CLI; raises on a non-zero exit unless check is False."""
     return subprocess.run(
-        [sys.executable, str(BUILD), "--input-dir", str(input_dir),
-         "--output-dir", str(output_dir), "--timestamp", timestamp],
-        check=True, capture_output=True, text=True,
+        [sys.executable, str(BUILD), "--input-dir", str(input_dir), "--output-dir", str(output_dir),
+         "--mirror-dir", str(mirror_dir), "--timestamp", timestamp, *(extra_args or [])],
+        check=check, capture_output=True, text=True,
     )
 
 
@@ -94,10 +97,11 @@ class BuildOutput:
         return json.loads((self.dir / "manifest.json").read_text(encoding="utf-8"))
 
 
-def build_fixtures(tmp: Path, tables: dict[str, Rows] | None = None) -> BuildOutput:
+def build_fixtures(tmp: Path, tables: dict[str, Rows] | None = None,
+                   mirror_dir: Path = MIRROR_DIR) -> BuildOutput:
     """Build the given tables (default: the fixtures) into tmp/out."""
     input_dir = write_input_dir(tables or load_fixture_rows(), tmp / "in")
-    run_build(input_dir, tmp / "out")
+    run_build(input_dir, tmp / "out", mirror_dir=mirror_dir)
     return BuildOutput(tmp / "out")
 
 

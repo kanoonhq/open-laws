@@ -1,0 +1,188 @@
+"""
+state_acts stage (spec #20, ticket #22): State and Union territory Acts from
+the India Code mirror as indian_state_acts.parquet, one row per work, and the
+grouping of mirror records into works that the documents stage
+(enrich/state_act_documents.py) and subordinate_legislation share.
+
+- A work is keyed by (Location -> jurisdiction code, doc_type, Act Year, Act
+  Number): India Code numbers Acts, Ordinances, Regulations and Rules in
+  separate series, so e.g. Ordinance V and Act V of one year are two works.
+  doc_type comes from each record's own title; work_id is
+  in-{code}/{doc_type}/{year}/{number}.
+- A work's fields come from its lowest-numbered DSpace item. A record with no
+  PDF yields a work with zero documents, whose text_status is no_document.
+
+Inputs: tables[MIRROR_RECORDS] (the --mirror-dir's metadata), the
+jurisdictions table, and curated/state_locations.csv, which maps every mirror
+Location to a jurisdiction code (an unmapped Location fails the build).
+Records whose metadata.Type is not STATE are not State Acts; listing stubs (no
+metadata) have no Type and are skipped.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from pathlib import Path
+
+import pyarrow as pa
+from crawlers.mirror import is_state, mirror_url, pdf_sha256
+
+from enrich import CURATED_DIR, MIRROR_RECORDS, V040, Coverage, DerivedTable, Row, Rows, counts, group_by
+from enrich import jurisdictions as jurisdictions_stage
+from enrich.dates import calendar_date, iso_date
+
+FILE = "indian_state_acts.parquet"
+# The documents table (enrich/state_act_documents.py), built before this one.
+DOCUMENTS_FILE = "indian_state_act_documents.parquet"
+LOCATIONS_CSV = "state_locations.csv"
+HANDLE_URL = "https://www.indiacode.nic.in/handle/123456789/{item}"
+DSPACE_ITEM = re.compile(r"/bitstream/123456789/(\d+)/")
+# The last kind word of a title names its doc_type ("... (Regulation) Act" is an Act,
+# "... Regulation Rules" are Rules).
+KIND_WORD = re.compile(r"\b(act|adhiniyam|ordinance|adhyadesh|regulations?|viniyam|rules?)\b", re.IGNORECASE)
+DOC_TYPES = {"ordinance": "ordinance", "adhyadesh": "ordinance", "regulation": "regulation",
+             "regulations": "regulation", "viniyam": "regulation", "rule": "rule", "rules": "rule"}
+# Best first: a work's text_status is its best document's; no_document when it has none.
+TEXT_STATUSES = ("extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf", "no_document")
+
+STRING, INT32, BOOL = pa.string(), pa.int32(), pa.bool_()
+PROVENANCE = [("source_url", STRING), ("pdf_url", STRING), ("mirror_url", STRING), ("source_sha256", STRING)]
+SCHEMA = pa.schema([
+    ("work_id", STRING), ("jurisdiction", STRING), ("enacting_jurisdiction", STRING), ("location", STRING),
+    ("doc_type", STRING), ("act_year", INT32), ("act_number", STRING), ("title", STRING),
+    ("long_title", STRING), ("department", STRING), ("enactment_date", STRING), ("enforcement_date", STRING),
+    ("document_count", INT32), ("text_status", STRING), ("section_count", INT32), *PROVENANCE,
+])
+
+
+def load_locations(jurisdictions: Rows, curated_dir: Path = CURATED_DIR) -> dict[str, tuple[str, str | None]]:
+    """Location -> (code, historical_code) from curated/state_locations.csv;
+    raises ValueError when a code is not a jurisdiction or a Location repeats."""
+    _, rows = jurisdictions_stage.read_curated(curated_dir / LOCATIONS_CSV)
+    codes = {j["code"] for j in jurisdictions}
+    errors = [f"{r['location']}: {column} {r[column]} is not a jurisdiction code"
+              for r in rows for column in ("code", "historical_code") if r[column] and r[column] not in codes]
+    errors += [f"Location {loc} is mapped twice"
+               for loc in jurisdictions_stage.repeated_values(r["location"] for r in rows)]
+    if errors:
+        raise ValueError(f"{LOCATIONS_CSV}: " + "; ".join(errors))
+    return {r["location"]: (r["code"], r["historical_code"] or None) for r in rows}
+
+
+def doc_type(title: str) -> str:
+    words = KIND_WORD.findall(title)
+    return DOC_TYPES.get(words[-1].lower(), "act") if words else "act"
+
+
+def parse_date(value: str | None) -> str | None:
+    """An ISO date from YYYY-MM-DD or DD-MM-YYYY (also with / or .), else None:
+    free text such as "By Notification" or several dates is never guessed."""
+    value = (value or "").strip()
+    if m := re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", value):
+        return calendar_date(value) or iso_date(*m.groups())
+    if m := re.fullmatch(r"(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})", value):
+        return iso_date(m[3], m[2], m[1])
+    return None
+
+
+def enacting_jurisdiction(code: str, historical_code: str | None, enacted: str | None,
+                          by_code: Mapping[str, Row]) -> str | None:
+    """The legislature's jurisdiction: code, unless the Act predates code's
+    valid_from; then historical_code if given, else code's only predecessor
+    (successor_of), applied again to that unit. None when the date is unknown."""
+    if enacted is None:
+        return None
+    while True:
+        unit = by_code[code]
+        if unit["valid_from"] is None or enacted >= unit["valid_from"]:
+            return code
+        predecessor = historical_code or (unit["successor_of"][0] if len(unit["successor_of"]) == 1 else None)
+        if predecessor is None:
+            return code
+        code, historical_code = predecessor, None
+
+
+def dspace_item(record: Row) -> int:
+    match = DSPACE_ITEM.search(record["pdf_url"])
+    if match is None:
+        raise ValueError(f"mirror record {record['id']}: no DSpace item in pdf_url {record['pdf_url']}")
+    return int(match[1])
+
+
+def state_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
+    """(work_id, jurisdiction, records) per work, in work_id order; the records
+    are sorted with the work's lowest-numbered DSpace item first and records
+    without a PDF last."""
+    locations = load_locations(tables[jurisdictions_stage.FILE])
+    records = [r for r in tables[MIRROR_RECORDS] if r["metadata"] and is_state(r)]
+    if unmapped := sorted({r["metadata"]["Location"] for r in records} - locations.keys()):
+        raise ValueError(f"mirror Locations missing from curated/{LOCATIONS_CSV}: {unmapped}")
+    groups: dict[tuple[str, str, str, str], Rows] = {}
+    for r in records:
+        m = r["metadata"]
+        key = (locations[m["Location"]][0], doc_type(m["Short Title"]), m["Act Year"], m["Act Number"])
+        groups.setdefault(key, []).append(r)
+    works = []
+    for (code, kind, year, number), group in groups.items():
+        group.sort(key=lambda r: (0, dspace_item(r), pdf_sha256(r["gcs_link"]), r["id"])
+                   if pdf_sha256(r.get("gcs_link")) else (1, 0, "", r["id"]))
+        work_id = f"{code.removeprefix('IN-')}/{kind}/{int(year)}/{number.lstrip('0') or '0'}".lower()
+        works.append((f"in-{work_id}", code, group))
+    return sorted(works)
+
+
+def provenance(record: Row) -> Row:
+    sha = pdf_sha256(record.get("gcs_link"))
+    if sha is None:
+        return {"source_url": record["source_url"], "pdf_url": None, "mirror_url": None, "source_sha256": None}
+    return {"source_url": HANDLE_URL.format(item=dspace_item(record)), "pdf_url": record["pdf_url"],
+            "mirror_url": mirror_url(sha), "source_sha256": sha}
+
+
+def build(tables: Mapping[str, Rows]) -> Rows:
+    by_code = {j["code"]: j for j in tables[jurisdictions_stage.FILE]}
+    locations = load_locations(tables[jurisdictions_stage.FILE])
+    statuses: dict[str, list[str]] = {}
+    section_counts: dict[str, int] = {}
+    for d in tables[DOCUMENTS_FILE]:
+        statuses.setdefault(d["work_id"], []).append(d["text_status"])
+        # A work's documents are versions of it (re-uploads, consolidations), not parts: its most-segmented one counts.
+        section_counts[d["work_id"]] = max(section_counts.get(d["work_id"], 0), d["section_count"])
+    rows = []
+    for work_id, code, records in state_works(tables):
+        m = records[0]["metadata"]
+        enacted = parse_date(m.get("Enactment Date"))
+        work_statuses = statuses.get(work_id, [])
+        rows.append({
+            "work_id": work_id, "jurisdiction": code,
+            "enacting_jurisdiction": enacting_jurisdiction(code, locations[m["Location"]][1], enacted, by_code),
+            "location": m["Location"], "doc_type": work_id.split("/")[1], "act_year": int(m["Act Year"]),
+            "act_number": m["Act Number"], "title": m["Short Title"], "long_title": m.get("Long Title"),
+            "department": m.get("Department"), "enactment_date": enacted,
+            "enforcement_date": parse_date(m.get("Enforcement Date")),
+            "document_count": len(work_statuses),
+            "text_status": min(work_statuses, key=TEXT_STATUSES.index, default="no_document"),
+            "section_count": section_counts.get(work_id, 0),
+            **provenance(records[0]),
+        })
+    return rows
+
+
+def coverage(rows: Rows) -> Coverage:
+    return {"state_acts": {
+        "works": len(rows),
+        "works_without_documents": sum(w["document_count"] == 0 for w in rows),
+        "doc_type": counts(w["doc_type"] for w in rows),
+        "text_status": counts(w["text_status"] for w in rows),
+        "enacted_by_predecessor": sum(w["enacting_jurisdiction"] not in (None, w["jurisdiction"]) for w in rows),
+        "enactment_date_unknown": sum(w["enactment_date"] is None for w in rows),
+        "by_jurisdiction": {code: {"works": len(ws), "text_status": counts(w["text_status"] for w in ws)}
+                            for code, ws in group_by(rows, "jurisdiction").items()},
+    }}
+
+
+# Listed after the documents table: a work's document_count, text_status and section_count come from
+# its documents.
+TABLE = DerivedTable(file=FILE, schema=SCHEMA, json_schema="state_act.schema.json", build=build,
+                     coverage=coverage, since=V040)

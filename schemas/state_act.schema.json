@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StateAct",
+  "description": "One State or Union territory work (Act, Ordinance or Regulation) from the India Code mirror (spec #20): the mirror records sharing a Location, Act Year and Act Number, with its fields from its lowest-numbered DSpace item",
+  "type": "object",
+  "required": [
+    "work_id", "jurisdiction", "enacting_jurisdiction", "location", "doc_type", "act_year", "act_number",
+    "title", "long_title", "department", "enactment_date", "enforcement_date", "document_count", "text_status", "section_count",
+    "source_url", "pdf_url", "mirror_url", "source_sha256"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "code": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+)$"},
+    "date": {"type": ["string", "null"], "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+  },
+  "properties": {
+    "work_id": {
+      "type": "string", "pattern": "^in-[a-z]{2}/(act|ordinance|regulation|rule)/[0-9]+/(0|[1-9][0-9]*)[a-z]?$",
+      "description": "in-{jurisdiction}/{doc_type}/{year}/{number}, lower-case, not zero-padded (PLAN §2.1)"
+    },
+    "jurisdiction": {"$ref": "#/$defs/code", "description": "Current jurisdiction code (jurisdictions.parquet) of the mirror Location, via curated/state_locations.csv"},
+    "enacting_jurisdiction": {
+      "oneOf": [{"$ref": "#/$defs/code"}, {"type": "null"}],
+      "description": "Jurisdiction whose legislature made it: jurisdiction, unless enacted before its valid_from; then the Location's historical_code, else its only successor_of predecessor (applied again to that unit). Null when the enactment date is unknown"
+    },
+    "location": {"type": "string", "description": "The mirror's metadata.Location, as written"},
+    "doc_type": {"type": "string", "enum": ["act", "ordinance", "regulation", "rule"], "description": "From the last of Act/Adhiniyam, Ordinance/Adhyadesh, Regulation/Viniyam or Rule(s) in the title; act when none. Part of the work key: India Code numbers each kind in its own series"},
+    "act_year": {"type": "integer", "description": "metadata.Act Year"},
+    "act_number": {"type": "string", "pattern": "^[0-9]+[A-Za-z]?$", "description": "metadata.Act Number, as written"},
+    "title": {"type": "string", "description": "metadata.Short Title"},
+    "long_title": {"type": ["string", "null"], "description": "metadata.Long Title"},
+    "department": {"type": ["string", "null"], "description": "metadata.Department"},
+    "enactment_date": {"$ref": "#/$defs/date", "description": "metadata.Enactment Date as an ISO date (YYYY-MM-DD or DD-MM-YYYY read); null when not a single calendar date"},
+    "enforcement_date": {"$ref": "#/$defs/date", "description": "metadata.Enforcement Date as an ISO date; null when absent or free text (e.g. By Notification)"},
+    "document_count": {"type": "integer", "minimum": 0, "description": "Rows of indian_state_act_documents for this work"},
+    "section_count": {"type": "integer", "minimum": 0, "description": "The largest section_count of the work's documents (they are versions of the work, not parts); 0 when none is segmented"},
+    "text_status": {
+      "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf", "no_document"],
+      "description": "Best text_status among its documents (extracted > legacy_font > no_text_layer > extraction_failed > not_a_pdf); no_document only when it has no PDF"
+    },
+    "source_url": {"type": "string", "pattern": "^https://www\\.indiacode\\.nic\\.in/", "description": "India Code handle of its lowest DSpace item; for a work without a PDF, the India Code page its record was listed on"},
+    "pdf_url": {"type": ["string", "null"], "description": "India Code bitstream URL of that item's PDF"},
+    "mirror_url": {"type": ["string", "null"], "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path)"},
+    "source_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of that PDF"}
+  }
+}

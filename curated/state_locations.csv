@@ -1,0 +1,53 @@
+# state_locations: every India Code mirror `Location` value of a State record, mapped to a jurisdictions.csv code
+#   (spec #20, ticket #22). An unmapped Location fails the build.
+# mirror: https://huggingface.co/datasets/RUDXLABS/india-central-state-acts at revision a2d267184d66fc260a712e4c4eea1aa40f0af5b2
+#   (metadata/acts.jsonl, metadata/acts_new.jsonl, metadata/central_acts.jsonl: the metadata.Location of every record whose
+#   metadata.Type is STATE, case-insensitive); enumerated on 2026-12-02.
+#
+# Columns:
+# - location: the mirror value exactly as written, spacing variants included (e.g. WestBengal).
+# - code: the current jurisdiction the Location's Acts belong to (the work's `jurisdiction`).
+# - historical_code: optional; the historical unit whose legislature made the Location's Acts before `code`
+#   began (its valid_from). It takes precedence over code's successor_of link, e.g. when code was formed from two units.
+# - source_url: India Code's root (https://www.indiacode.nic.in/), the mirror's source. Not the per-State browse page:
+#   those pages could not be verified from this environment (the portal blocks the crawler), so no deeper URL is
+#   claimed. The mapping itself was checked against the mirror's metadata only.
+location,code,historical_code,source_url,notes
+Andaman and Nicobar Islands,IN-AN,,https://www.indiacode.nic.in/,
+Andhra Pradesh,IN-AP,,https://www.indiacode.nic.in/,Acts before 2014-06-02 were made by undivided Andhra Pradesh (the date rule).
+Arunachal Pradesh,IN-AR,,https://www.indiacode.nic.in/,
+Assam,IN-AS,,https://www.indiacode.nic.in/,
+Bihar,IN-BR,,https://www.indiacode.nic.in/,
+Chandigarh,IN-CH,,https://www.indiacode.nic.in/,
+Chhattisgarh,IN-CG,,https://www.indiacode.nic.in/,
+Dadra and Nagar Haveli and Daman and Diu,IN-DH,,https://www.indiacode.nic.in/,
+Daman and Diu,IN-DH,IN-HIST-DD,https://www.indiacode.nic.in/,The Union territory of Daman and Diu merged into IN-DH on 2020-01-26 (A2019-44 s. 3).
+Delhi,IN-DL,,https://www.indiacode.nic.in/,
+Goa,IN-GA,,https://www.indiacode.nic.in/,
+Gujarat,IN-GJ,,https://www.indiacode.nic.in/,
+Haryana,IN-HR,,https://www.indiacode.nic.in/,
+Himachal Pradesh,IN-HP,,https://www.indiacode.nic.in/,
+Jammu and Kashmir,IN-JK,,https://www.indiacode.nic.in/,Acts before 2019-10-31 were made by the State of Jammu and Kashmir (the date rule).
+JammuandKashmir,IN-JK,,https://www.indiacode.nic.in/,Spacing variant of Jammu and Kashmir.
+Jharkhand,IN-JH,,https://www.indiacode.nic.in/,
+Karnataka,IN-KA,,https://www.indiacode.nic.in/,
+Kerala,IN-KL,,https://www.indiacode.nic.in/,
+Ladakh,IN-LA,,https://www.indiacode.nic.in/,
+Madhya Pradesh,IN-MP,,https://www.indiacode.nic.in/,
+Maharashtra,IN-MH,,https://www.indiacode.nic.in/,
+Manipur,IN-MN,,https://www.indiacode.nic.in/,
+Meghalaya,IN-ML,,https://www.indiacode.nic.in/,
+Mizoram,IN-MZ,,https://www.indiacode.nic.in/,
+Nagaland,IN-NL,,https://www.indiacode.nic.in/,
+Odisha,IN-OD,,https://www.indiacode.nic.in/,
+Pondicherry,IN-PY,,https://www.indiacode.nic.in/,Former name of Puducherry.
+Punjab,IN-PB,,https://www.indiacode.nic.in/,
+Rajasthan,IN-RJ,,https://www.indiacode.nic.in/,
+Sikkim,IN-SK,,https://www.indiacode.nic.in/,
+Tamil Nadu,IN-TN,,https://www.indiacode.nic.in/,
+Telangana,IN-TS,,https://www.indiacode.nic.in/,
+Tripura,IN-TR,,https://www.indiacode.nic.in/,
+Uttar Pradesh,IN-UP,,https://www.indiacode.nic.in/,
+Uttarakhand,IN-UK,,https://www.indiacode.nic.in/,
+West Bengal,IN-WB,,https://www.indiacode.nic.in/,
+WestBengal,IN-WB,,https://www.indiacode.nic.in/,Spacing variant of West Bengal.

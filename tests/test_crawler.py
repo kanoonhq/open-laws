@@ -80,7 +80,8 @@ def server() -> Iterator[FixtureServer]:
                 self.send_response(status)
                 for name, value in headers.items():
                     self.send_header(name, value)
-                self.send_header("Content-Length", str(len(body)))
+                if "Content-Length" not in headers:  # a scripted one may promise more than is sent
+                    self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
             finally:
@@ -306,6 +307,13 @@ def test_tampered_warc_record_is_rejected(server: FixtureServer, tmp_path: Path)
     tampered.write_bytes(warc.encode_record(resp.headers, resp.block.replace(b"original", b"tampered")))
     with pytest.raises(ValueError, match="Block-Digest"):
         warc.read_records(tampered)
+
+
+def test_a_truncated_body_backs_off_then_succeeds(server: FixtureServer, tmp_path: Path) -> None:
+    server.script["/a"] = [(200, {"Content-Length": "100"}, b"cut short"), (200, {}, b"whole")]
+    clock = FakeClock()
+    assert make_client(tmp_path, clock).get(server.base + "/a").body == b"whole"
+    assert clock.sleeps[-1] == 10.0
 
 
 def test_unreachable_host_backs_off_then_raises(tmp_path: Path) -> None:
