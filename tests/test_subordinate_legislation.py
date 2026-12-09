@@ -6,9 +6,13 @@ Central Act, built into subordinate_legislation.parquet."""
 from __future__ import annotations
 
 import shutil
+import sys
 from pathlib import Path
 
-from conftest import MIRROR_DIR, BuildOutput, load_fixture_rows, run_build, run_validator, write_input_dir
+from conftest import MIRROR_DIR, ROOT, BuildOutput, load_fixture_rows, run_build, run_validator, write_input_dir
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from enrich.central_supplement import central_index  # noqa: E402
 
 TABLE = "subordinate_legislation.parquet"
 MH = "in-mh/act/2018/18"
@@ -45,9 +49,9 @@ def test_a_central_parent_resolves_on_act_year_and_number(built: BuildOutput) ->
     assert parent(item) == ("IN-CENTRAL", None, "A1860-45", "The Indian Penal Code, 1860")
 
 
-def test_an_unresolved_central_parent_keeps_only_its_title(built: BuildOutput) -> None:
+def test_a_central_parent_missing_from_the_corpus_is_its_supplement_work(built: BuildOutput) -> None:
     item = items(built)["in-central/act/1999/99~circulars/b1b1b1b1b1b1b1b1"]
-    assert parent(item) == ("IN-CENTRAL", None, None, "The Imaginary Fees Act, 1999")
+    assert parent(item) == ("IN-CENTRAL", "in-central/act/1999/99", None, "The Imaginary Fees Act, 1999")
 
 
 def test_issued_date_is_iso_or_null(built: BuildOutput) -> None:
@@ -99,17 +103,15 @@ def test_manifest_census_per_category_and_parent_jurisdiction(built: BuildOutput
         "IN-CENTRAL": {"items": 2, "category": {"Circulars": 1, "Notifications": 1}},
         "IN-MH": {"items": 3, "category": {"Notifications": 1, "Rules": 2}},
     }
-    assert (census["central_parents"], census["central_parents_resolved"]) == (2, 1)
+    assert (census["central_parents"], census["central_parents_resolved"], census["central_parents_in_supplement"]) == (2, 1, 1)
     assert census["issued_date_unknown"] == 3  # both Rules ("2005") and the 31-02-2001 Circular
 
 
 def test_a_central_parent_also_resolves_on_the_number_year_of_the_act() -> None:
     # The LLP Act, 2008 is Act 6 of 2009: India Code lists its rules under
     # Act Year 2009, the corpus keys it on its short-title year, A2008-6.
-    from enrich.subordinate_legislation import central_index, central_parent
-
     index = central_index([{"act_id": "A2008-6", "act_number": "ACT NO. 6 OF 2009"},
                            {"act_id": "A1860-45", "act_number": "ACT NO. 45 OF 1860"}])
-    assert central_parent({"Act Year": "2009", "Act Number": "6"}, index) == ("in-central/act/2008/6", "A2008-6")
-    assert central_parent({"Act Year": "1860", "Act Number": "45"}, index) == ("in-central/act/1860/45", "A1860-45")
-    assert central_parent({"Act Year": "1944", "Act Number": "1"}, index) == ("in-central/act/1944/1", None)
+    assert index["A2009-6"] == "A2008-6"
+    assert index["A1860-45"] == "A1860-45"
+    assert "A1944-1" not in index

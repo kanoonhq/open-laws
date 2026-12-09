@@ -13,9 +13,9 @@
       "type": "string", "pattern": "^.+/doc/[0-9]+(-[0-9]+)?/~(preamble|document|sec_[0-9]+[a-z]{0,2})$",
       "description": "{document_id}/~sec_{slug}, {document_id}/~preamble or {document_id}/~document"
     },
-    "work_id": {"type": "string", "description": "indian_state_acts.work_id"},
-    "document_id": {"type": "string", "description": "indian_state_act_documents.document_id"},
-    "jurisdiction": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+)$", "description": "The document's jurisdiction (its partition when the table is partitioned)"},
+    "work_id": {"type": "string", "description": "indian_state_acts.work_id (indian_central_acts_supplement.work_id for a supplement row)"},
+    "document_id": {"type": "string", "description": "indian_state_act_documents.document_id (indian_central_act_supplement_documents.document_id for a supplement row)"},
+    "jurisdiction": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+|CENTRAL)$", "description": "The document's jurisdiction (its partition when the table is partitioned)"},
     "section_number": {
       "type": ["string", "null"], "pattern": "^[0-9]+[A-Z]{0,2}$",
       "description": "Section number from the head (ASCII digits, letter suffix as written, e.g. 4A); null for preamble and document rows"

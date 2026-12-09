@@ -297,7 +297,7 @@ flowchart TD
 ```
 
 ### Phase 0: Foundations (Immediate Execution)
-- **Central refresh**: ingest all Central Acts through 2026 (including the 2023 Acts beyond BNS/BNSS/BSA) and the Constitution of India with every Constitutional Amendment Act as `amendment_events`.
+- **Central refresh** (in part, v0.5.0: the 105 Central Acts India Code listed in mid-2024 but the corpus lacked, as machine-extracted text in `indian_central_acts_supplement`; Acts after mid-2024 and the Constitution remain): ingest all Central Acts through 2026 (including the 2023 Acts beyond BNS/BNSS/BSA) and the Constitution of India with every Constitutional Amendment Act as `amendment_events`.
 - **Footnote → section linkage**: 99.99% of footnotes are anchored to `Page N` and footnote numbers restart per page. Link them using the inline markers in section text (`N[`, ~21% of sections carry markers) plus the page order of sections. Publish the linkage rate per Act; unlinked footnotes stay at Act level.
 - **Act-level dates**: assent, commencement and repeal dates and savings clauses for every Central Act (e.g. IPC, CrPC and the Evidence Act repealed with effect from 2024-07-01, savings under BNSS s. 531 / BSA s. 170).
 - **Identifier scheme** (§2.1) with the legacy `act_id` alias.

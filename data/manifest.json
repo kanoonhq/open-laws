@@ -9,7 +9,7 @@
     2023
   ],
   "export_timestamp": "2026-01-01T00:00:00+00:00",
-  "version": "v0.4.0",
+  "version": "v0.5.0",
   "coverage": {
     "acts_with_assent_date": 861,
     "footnote_linkage_rate": 0.4784,
@@ -4471,6 +4471,75 @@
         }
       }
     },
+    "central_supplement_documents": {
+      "documents": 103,
+      "records_collapsed": 187,
+      "text_source": {
+        "born_digital": 103
+      },
+      "text_status": {
+        "extracted": 103
+      },
+      "language": {
+        "en": 103
+      },
+      "art_348_translations": 0,
+      "by_jurisdiction": {
+        "IN-CENTRAL": {
+          "documents": 103,
+          "text_status": {
+            "extracted": 103
+          }
+        }
+      }
+    },
+    "central_supplement": {
+      "works": 105,
+      "works_without_documents": 2,
+      "text_status": {
+        "extracted": 103,
+        "no_document": 2
+      },
+      "by_decade": {
+        "1830s": 3,
+        "1840s": 5,
+        "1850s": 15,
+        "1860s": 4,
+        "1870s": 8,
+        "1880s": 8,
+        "1890s": 5,
+        "1900s": 2,
+        "1910s": 3,
+        "1920s": 4,
+        "1940s": 2,
+        "1950s": 4,
+        "1960s": 3,
+        "1970s": 2,
+        "1980s": 1,
+        "1990s": 3,
+        "2000s": 2,
+        "2010s": 3,
+        "2020s": 28
+      }
+    },
+    "central_supplement_sections": {
+      "rows": 3284,
+      "structural_unit": {
+        "document": 21,
+        "preamble": 82,
+        "section": 3181
+      },
+      "documents": 103,
+      "segmented": 82,
+      "segmented_share": 0.7961,
+      "by_jurisdiction": {
+        "IN-CENTRAL": {
+          "documents": 103,
+          "segmented": 82,
+          "segmented_share": 0.7961
+        }
+      }
+    },
     "subordinate_legislation": {
       "items": 48865,
       "category": {
@@ -4485,6 +4554,7 @@
       "issued_date_unknown": 443,
       "central_parents": 365,
       "central_parents_resolved": 357,
+      "central_parents_in_supplement": 8,
       "central_items_resolved": 21727,
       "by_parent_jurisdiction": {
         "IN-AN": {
@@ -4828,7 +4898,7 @@
     },
     "indian_act_section_versions.parquet": {
       "size_bytes": 8887582,
-      "sha256": "ba40d074f5e4970cf62a814ac4c463f1c1bcdcaad9e542b0d47b338267c1ece6",
+      "sha256": "f0843f6042840994f5a2a0a33ed6ab59ac3454cac160c779a589037eb923aff5",
       "rows": 64172
     },
     "indian_state_act_documents.parquet": {
@@ -5016,9 +5086,24 @@
       "sha256": "4bad3c0c0d03b4bd59f3ef89f33905b063e537aa6400412942fd78bbe5535bda",
       "rows": 16262
     },
+    "indian_central_act_supplement_documents.parquet": {
+      "size_bytes": 21855,
+      "sha256": "252e1986c9d16676a4e2ce3cd376ea4efb6cb2e65eda030c046f7e188677d725",
+      "rows": 103
+    },
+    "indian_central_acts_supplement.parquet": {
+      "size_bytes": 28877,
+      "sha256": "6ac5dc12809bbc3a95fd2cc61c1be0ddf59e6455c907baf93e0dd20b3f2f3fd5",
+      "rows": 105
+    },
+    "indian_central_act_supplement_sections.parquet": {
+      "size_bytes": 876637,
+      "sha256": "cb4f237c00c7a0d3de4bf87d65e3637ad9325233d3e944f670c5cbb83a03643b",
+      "rows": 3284
+    },
     "subordinate_legislation.parquet": {
-      "size_bytes": 3264884,
-      "sha256": "5a7468b170eb4d6f12e012b706adf7b9a21f6fa2d9fd67468c4db27a5926b207",
+      "size_bytes": 3264963,
+      "sha256": "bba6428dc7f97e23c0ffb90daf69ef5303724d10bdf0d68336cf4f24fdea597a",
       "rows": 48865
     },
     "indian_central_acts_complete.jsonl.gz": {

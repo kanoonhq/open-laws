@@ -4,6 +4,9 @@ before it. A new derived table is one stage module plus one line here."""
 from __future__ import annotations
 
 from enrich import DerivedTable
+from enrich import central_supplement as central_supplement_stage
+from enrich import central_supplement_documents as central_supplement_documents_stage
+from enrich import central_supplement_sections as central_supplement_sections_stage
 from enrich import events as events_stage
 from enrich import judicial_events as judicial_events_stage
 from enrich import jurisdictions as jurisdictions_stage
@@ -23,5 +26,8 @@ DERIVED_TABLES: list[DerivedTable] = [
     state_act_documents_stage.TABLE,
     state_acts_stage.TABLE,
     state_act_sections_stage.TABLE,
+    central_supplement_documents_stage.TABLE,
+    central_supplement_stage.TABLE,
+    central_supplement_sections_stage.TABLE,
     subordinate_legislation_stage.TABLE,
 ]

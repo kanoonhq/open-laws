@@ -111,11 +111,16 @@ def segmentation(text: str | None, text_status: str) -> Row:
 
 
 def build(tables: Mapping[str, Rows]) -> Rows:
+    return document_rows(tables, state_works(tables), "State Act")
+
+
+def document_rows(tables: Mapping[str, Rows], works: list[tuple[str, str, Rows]], kind: str) -> Rows:
+    """One row per distinct (DSpace item, PDF) of each work; kind names the
+    works in the error for PDFs without a text record."""
     texts = {t["sha256"]: t for t in tables[MIRROR_TEXTS]}
-    works = state_works(tables)
     shas = {pdf_sha256(r.get("gcs_link")) for _, _, records in works for r in records} - {None}
     if missing := sorted(shas - texts.keys()):
-        raise ValueError(f"{len(missing)} State Act PDFs have no text record (texts/{{sha256}}.json): "
+        raise ValueError(f"{len(missing)} {kind} PDFs have no text record (texts/{{sha256}}.json): "
                          f"{', '.join(missing[:MISSING_SHOWN])}{', ...' if len(missing) > MISSING_SHOWN else ''}; "
                          "extract them with scripts/extract_mirror_texts.py")
     rows = []
@@ -140,7 +145,11 @@ def build(tables: Mapping[str, Rows]) -> Rows:
 
 
 def coverage(rows: Rows) -> Coverage:
-    return {"state_act_documents": {
+    return {"state_act_documents": document_census(rows)}
+
+
+def document_census(rows: Rows) -> Coverage:
+    return {
         "documents": len(rows),
         "records_collapsed": sum(d["record_count"] - 1 for d in rows),
         "text_source": counts(d["text_source"] for d in rows),
@@ -149,7 +158,7 @@ def coverage(rows: Rows) -> Coverage:
         "art_348_translations": sum(d["is_art_348_translation"] for d in rows),
         "by_jurisdiction": {code: {"documents": len(ds), "text_status": counts(d["text_status"] for d in ds)}
                             for code, ds in group_by(rows, "jurisdiction").items()},
-    }}
+    }
 
 
 TABLE = DerivedTable(file=FILE, schema=SCHEMA, json_schema="state_act_document.schema.json", build=build,

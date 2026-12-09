@@ -51,8 +51,13 @@ def section_rows(document: Row, text: str) -> Rows:
 
 
 def build(tables: Mapping[str, Rows]) -> Rows:
+    return document_sections(tables, tables[state_acts_stage.DOCUMENTS_FILE])
+
+
+def document_sections(tables: Mapping[str, Rows], documents: Rows) -> Rows:
+    """The section rows of every document with extracted text."""
     texts = {t["sha256"]: t["text"] for t in tables[MIRROR_TEXTS]}
-    return [row for d in tables[state_acts_stage.DOCUMENTS_FILE] if d["text_status"] == "extracted"
+    return [row for d in documents if d["text_status"] == "extracted"
             for row in section_rows(d, texts[d["source_sha256"]])]
 
 
@@ -64,19 +69,23 @@ def segmented_share(documents: dict[str, bool]) -> Coverage:
 
 
 def coverage(rows: Rows) -> Coverage:
+    return {"state_act_sections": section_census(rows)}
+
+
+def section_census(rows: Rows) -> Coverage:
     """The share of documents with text that are segmented, overall and per jurisdiction."""
     def segmented(rows: Rows) -> dict[str, bool]:
         documents: dict[str, bool] = {}
         for s in rows:
             documents[s["document_id"]] = documents.get(s["document_id"], False) or s["structural_unit"] == "section"
         return documents
-    return {"state_act_sections": {
+    return {
         "rows": len(rows),
         "structural_unit": counts(s["structural_unit"] for s in rows),
         **segmented_share(segmented(rows)),
         "by_jurisdiction": {code: segmented_share(segmented(ss))
                             for code, ss in group_by(rows, "jurisdiction").items()},
-    }}
+    }
 
 
 TABLE = DerivedTable(file=FILE, schema=SCHEMA, json_schema="state_act_section.schema.json", build=build,
