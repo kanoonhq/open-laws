@@ -150,3 +150,83 @@ def test_a_body_that_is_not_a_pdf_is_flagged_without_running_poppler(tmp_path: P
     record = text_record(cache, page)
     assert (record["text"], record["not_pdf"]) == (None, True)
     assert record["error"].startswith("not a PDF: b'<html>")
+
+
+# --- OCR (--ocr): tesseract for PDFs without a usable text layer -------------
+
+needs_tesseract = pytest.mark.skipif(not (shutil.which("tesseract") and shutil.which("pdftoppm")),
+                                     reason="tesseract or pdftoppm is not installed")
+LINES = ["THE IMAGINARY FEES ACT, 1999", "1. Short title and commencement.", "This Act may be called the",
+         "Imaginary Fees Act, 1999.", "2. Levy of fees. There shall be levied", "a fee on every imaginary service",
+         "at the rates the Government may specify."]
+
+
+def scanned_pdf(lines: list[str]) -> bytes:
+    """An image-only PDF (no text layer) of the lines, as a scanner makes."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("L", (1700, 2200), 255)
+    draw, font = ImageDraw.Draw(image), ImageFont.load_default(size=44)
+    for i, line in enumerate(lines):
+        draw.text((120, 150 + 80 * i), line, fill=0, font=font)
+    out = BytesIO()
+    image.save(out, "PDF", resolution=200)
+    return out.getvalue()
+
+
+def test_tsv_text_joins_words_lines_and_paragraphs() -> None:
+    header = "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext"
+    rows = [(1, 1, 1, 1, 1, 96.0, "Short"), (1, 1, 1, 1, 2, 90.0, "title."), (1, 1, 1, 2, 1, 80.0, "This"),
+            (1, 2, 1, 1, 1, 70.0, "2."), (1, 2, 1, 1, 2, -1.0, " ")]
+    tsv = "\n".join([header, "1\t1\t0\t0\t0\t0\t0\t0\t0\t0\t-1\t",
+                     *(f"5\t{p}\t{b}\t{a}\t{li}\t{w}\t0\t0\t0\t0\t{c}\t{t}" for p, b, a, li, w, c, t in rows)])
+    assert extract_mirror_texts.tsv_text(tsv) == ("Short title.\nThis\n\n2.\n", [96.0, 90.0, 80.0, 70.0])
+
+
+@needs_tesseract
+def test_ocr_replaces_an_empty_text_layer_when_confident(tmp_path: Path) -> None:
+    scan = scanned_pdf(LINES)
+    cache = mirror_cache(tmp_path, [scan])
+    assert run(cache, "--ocr") == 0
+    record = text_record(cache, scan)
+    assert record["ocr"]["used"] is True and record["ocr"]["confidence"] >= 70
+    assert (record["ocr"]["lang"], record["ocr"]["dpi"]) == ("eng", 300)
+    assert record["ocr"]["engine"].startswith("tesseract ")
+    assert "Imaginary Fees Act, 1999" in record["text"] and record["text"].endswith("\f")
+
+
+@needs_tesseract
+def test_a_blank_scan_keeps_its_text_layer_and_records_the_attempt(tmp_path: Path) -> None:
+    blank = scanned_pdf([])
+    cache = mirror_cache(tmp_path, [blank])
+    assert run(cache, "--ocr") == 0
+    record = text_record(cache, blank)
+    assert record["ocr"]["used"] is False and record["ocr"]["confidence"] is None
+    assert not record["text"].strip()
+
+
+@needs_tesseract
+def test_ocr_redoes_only_records_without_a_text_layer_or_an_attempt(
+        tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+    scan, digital = scanned_pdf(LINES), make_pdf(["Born digital text"] * 20)
+    cache = mirror_cache(tmp_path, [scan, digital])
+    run(cache)  # without --ocr: the scan's record has no text and no attempt
+    assert "ocr" not in text_record(cache, scan)
+    capsys.readouterr()
+    run(cache, "--ocr")
+    assert "1 already extracted; extracted 1" in capsys.readouterr().out
+    assert text_record(cache, scan)["ocr"]["used"] is True and "ocr" not in text_record(cache, digital)
+    run(cache, "--ocr")
+    assert "2 already extracted; extracted 0" in capsys.readouterr().out
+
+
+def test_ocr_text_is_classified_as_tesseract_ocr_with_its_engine_as_extractor() -> None:
+    from enrich.state_act_documents import classify_text, extractor_of
+    record = {"text": "1. Short title. This Act may be called the Imaginary Fees Act. " * 5,
+              "producer": "Canon iR-ADV", "extractor": "pdftotext 26.11.0",
+              "ocr": {"engine": "tesseract 5.5.4", "lang": "eng", "dpi": 300, "confidence": 91.2, "used": True}}
+    assert classify_text(record)["text_source"] == "tesseract_ocr"
+    assert classify_text(record)["text_status"] == "extracted"
+    assert extractor_of(record) == "tesseract 5.5.4 (eng, 300 dpi)"
+    assert extractor_of({**record, "ocr": {**record["ocr"], "used": False}}) == "pdftotext 26.11.0"

@@ -30,7 +30,7 @@ from crawlers.mirror import mirror_url
 from enrich import MIRROR_TEXTS, V060, Coverage, DerivedTable, Rows, counts
 from enrich import segment as segmenter
 from enrich import subordinate_legislation as subordinate_stage
-from enrich.state_act_documents import classify_text
+from enrich.state_act_documents import classify_text, extractor_of
 from enrich.state_acts import INT32, STRING
 
 FILE = "subordinate_legislation_texts.parquet"
@@ -54,7 +54,7 @@ def build(tables: Mapping[str, Rows]) -> Rows:
         rows.append({
             "source_sha256": sha, "item_count": items[sha], "pages": record.get("pages"),
             "producer": record.get("producer"), "creator": record.get("creator"),
-            "extractor": record.get("extractor"), **classified,
+            "extractor": extractor_of(record), **classified,
             "text_chars": None if text is None else len(text), "text": text, "mirror_url": mirror_url(sha),
         })
     return rows

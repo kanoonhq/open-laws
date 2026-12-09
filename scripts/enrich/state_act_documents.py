@@ -13,7 +13,8 @@ records into works).
   (scripts/extract_mirror_texts.py). A text record whose extraction failed
   (text null, with an error) is text_status extraction_failed; one whose file
   is not a PDF at all (not_pdf: India Code's error page, kept by the mirror
-  under a PDF name) is text_status not_a_pdf.
+  under a PDF name) is text_status not_a_pdf. A scan the extractor OCR'd
+  (--ocr: tesseract, used when confident) has text_source tesseract_ocr.
 - segmentation, section_count and text_chars (the length of the normalised
   text the segmenter tiles) come from enrich/segment.py, whose memoised result
   the sections stage reuses.
@@ -79,6 +80,8 @@ def classify_text(record: Row) -> Row:
                 "is_art_348_translation": False}
     if not text.strip():
         source = "none"
+    elif (record.get("ocr") or {}).get("used"):
+        source = "tesseract_ocr"
     elif OCR_SOFTWARE.search(f"{record.get('producer') or ''} {record.get('creator') or ''}"):
         source = "ocr_layer"
     else:
@@ -97,6 +100,13 @@ def classify_text(record: Row) -> Row:
                     else "hi" if devanagari >= LANGUAGE_SHARE * letters else "mixed")
     return {"text_source": source, "text_status": status, "language": language,
             "is_art_348_translation": bool(ART_348.search(text))}
+
+
+def extractor_of(record: Row) -> str | None:
+    """The tool that produced the record's text: the OCR engine and language
+    when OCR text was used, else the text-layer extractor."""
+    ocr = record.get("ocr") or {}
+    return f"{ocr['engine']} ({ocr['lang']}, {ocr['dpi']} dpi)" if ocr.get("used") else record.get("extractor")
 
 
 def segmentation(text: str | None, text_status: str) -> Row:
@@ -137,7 +147,7 @@ def document_rows(tables: Mapping[str, Rows], works: list[tuple[str, str, Rows]]
                 "document_id": document_id, "work_id": work_id, "jurisdiction": code, "dspace_item": item,
                 "title": same[0]["metadata"]["Short Title"], "record_count": len(same),
                 "pages": text.get("pages"), "producer": text.get("producer"), "creator": text.get("creator"),
-                "extractor": text.get("extractor"),
+                "extractor": extractor_of(text),
                 **classified, **segmentation(text.get("text"), classified["text_status"]),
                 **provenance(same[0]),
             })

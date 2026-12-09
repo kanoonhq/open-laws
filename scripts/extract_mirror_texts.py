@@ -12,12 +12,23 @@ Text record, written to {cache-dir}/texts/{sha256}.json:
   text                               pdftotext in reading order (no -layout),
                                      a form feed ending each page
   error                              only when extraction failed (text is null)
+  ocr                                only with --ocr, for a PDF whose text layer
+                                     has fewer than 200 non-space characters:
+                                     {engine, lang, dpi, confidence, used}.
+                                     The pages are rasterised (pdftoppm) and
+                                     read by tesseract; when the mean word
+                                     confidence is at least 70 (used: true),
+                                     text is the OCR text, a form feed ending
+                                     each page. Otherwise the text layer is
+                                     kept and the attempt is recorded, so it
+                                     is not retried.
 
-A PDF that already has a record is skipped, so a re-run resumes. The run exits
+A PDF that already has a record is skipped, so a re-run resumes; with --ocr, a
+record without a usable text layer and no OCR attempt is redone. The run exits
 non-zero only if a selected PDF is missing from the cache.
 
 Usage:
-  python scripts/extract_mirror_texts.py --select state [--limit N] [--workers 8]
+  python scripts/extract_mirror_texts.py --select state [--limit N] [--workers 8] [--ocr]
   (--select: state | central | subordinate | all)
 """
 
@@ -29,6 +40,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -39,6 +51,11 @@ from crawlers.mirror import SELECTIONS, cached_pdf, read_records, select_pdfs  #
 ROOT = Path(__file__).resolve().parents[1]
 PDF_HEADER_WINDOW = 1024  # readers accept %PDF anywhere in the first 1 KiB
 INFO_LINE = re.compile(r"([^:]+):\s*(.*)")
+MIN_TEXT_CHARS = 200  # fewer non-space characters: no usable text layer (as enrich/state_act_documents.py)
+OCR_LANG = "eng"
+OCR_DPI = 300
+MIN_OCR_CONFIDENCE = 70.0  # mean tesseract word confidence (0-100) for OCR text to be used
+MAX_OCR_PAGES = 200  # longer scans are not OCR'd (recorded with confidence null)
 
 
 def extractor_version() -> str:
@@ -48,6 +65,69 @@ def extractor_version() -> str:
     if not match:
         raise RuntimeError("pdftotext not found or its version is unreadable")
     return f"pdftotext {match.group(1)}"
+
+
+def ocr_engine() -> str:
+    """"tesseract X.Y.Z", from the first line of `tesseract --version`."""
+    run = subprocess.run(["tesseract", "--version"], capture_output=True, text=True, check=False)
+    match = re.search(r"tesseract (\S+)", run.stdout + run.stderr)
+    if not match:
+        raise RuntimeError("tesseract not found or its version is unreadable")
+    return f"tesseract {match.group(1)}"
+
+
+def needs_ocr(record: dict) -> bool:
+    """A record of a real PDF whose text layer is too thin to use, with no OCR attempt yet."""
+    text = record.get("text")
+    return (text is not None and "ocr" not in record
+            and sum(not ch.isspace() for ch in text) < MIN_TEXT_CHARS)
+
+
+def tsv_text(tsv: str) -> tuple[str, list[float]]:
+    """The text of one page from tesseract's TSV output (words joined by spaces,
+    lines by newlines, blocks and paragraphs by a blank line) and the
+    confidences of its words."""
+    lines: dict[tuple[int, ...], list[str]] = {}
+    confidences = []
+    for row in tsv.splitlines()[1:]:
+        cols = row.split("\t")
+        if len(cols) < 12 or cols[0] != "5" or not cols[11].strip():
+            continue
+        lines.setdefault(tuple(int(c) for c in cols[2:5]), []).append(cols[11])
+        confidences.append(float(cols[10]))
+    out, last = [], None
+    for key, words in lines.items():
+        if last is not None:
+            out.append("\n\n" if key[:2] != last[:2] else "\n")
+        out.append(" ".join(words))
+        last = key
+    return "".join(out) + ("\n" if out else ""), confidences
+
+
+def ocr_pages(pdf: Path, pages: int) -> tuple[str, float | None]:
+    """OCR text of every page (a form feed ending each) and the mean word confidence."""
+    texts, confidences = [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        for page in range(1, pages + 1):
+            image = Path(tmp) / f"p{page}"
+            subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", str(OCR_DPI), "-gray",
+                            "-png", "-singlefile", str(pdf), str(image)], capture_output=True, check=True)
+            run = subprocess.run(["tesseract", f"{image}.png", "-", "-l", OCR_LANG, "tsv"],
+                                 capture_output=True, check=True)
+            text, confs = tsv_text(run.stdout.decode("utf-8", errors="replace"))
+            texts.append(text + "\f")
+            confidences += confs
+    return "".join(texts), (round(sum(confidences) / len(confidences), 1) if confidences else None)
+
+
+def with_ocr(pdf: Path, record: dict, engine: str) -> dict:
+    """The record with an OCR attempt: OCR text replaces the text layer when
+    its mean word confidence is high enough."""
+    pages = record.get("pages") or 0
+    text, confidence = ocr_pages(pdf, pages) if 0 < pages <= MAX_OCR_PAGES else ("", None)
+    used = confidence is not None and confidence >= MIN_OCR_CONFIDENCE
+    ocr = {"engine": engine, "lang": OCR_LANG, "dpi": OCR_DPI, "confidence": confidence, "used": used}
+    return {**record, "ocr": ocr, **({"text": text} if used else {})}
 
 
 def pdf_info(pdf: Path) -> dict[str, str]:
@@ -87,12 +167,20 @@ def write_json(path: Path, record: dict) -> None:
     tmp.replace(path)
 
 
-def extract_one(cache_dir: Path, sha256: str, extractor: str) -> str:
-    """Extract one PDF into texts/; returns "extracted", "failed" or "missing"."""
+def extract_one(cache_dir: Path, sha256: str, extractor: str, engine: str | None = None) -> str:
+    """Extract one PDF into texts/ (OCR'ing a thin text layer when engine is
+    given); returns "extracted", "failed" or "missing"."""
     pdf = cached_pdf(cache_dir, sha256)
     if pdf is None:
         return "missing"
-    record = extract(pdf, sha256, extractor)
+    path = cache_dir / "texts" / f"{sha256}.json"
+    record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else extract(pdf, sha256, extractor)
+    if engine is not None and needs_ocr(record):
+        try:
+            record = with_ocr(pdf, record, engine)
+        except subprocess.CalledProcessError as error:
+            record = {**record, "ocr": {"engine": engine, "lang": OCR_LANG, "dpi": OCR_DPI, "confidence": None,
+                                        "used": False, "error": f"{Path(error.cmd[0]).name} exit {error.returncode}"}}
     write_json(cache_dir / "texts" / f"{sha256}.json", record)
     return "failed" if record["text"] is None else "extracted"
 
@@ -103,20 +191,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--select", choices=SELECTIONS, default="state")
     parser.add_argument("--limit", type=int, help="extract at most N PDFs (for a trial run)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+    parser.add_argument("--ocr", action="store_true",
+                        help="OCR (tesseract, English) PDFs without a usable text layer")
     args = parser.parse_args(argv)
 
     texts = args.cache_dir / "texts"
     texts.mkdir(parents=True, exist_ok=True)
     shas = select_pdfs(read_records(args.cache_dir / "meta"), args.select)
-    todo = [sha for sha in shas if not (texts / f"{sha}.json").exists()]
+    todo = [sha for sha in shas if not (texts / f"{sha}.json").exists()
+            or (args.ocr and needs_ocr(json.loads((texts / f"{sha}.json").read_text(encoding="utf-8"))))]
     done = len(shas) - len(todo)
     if args.limit is not None:
         todo = todo[:args.limit]
     extractor = extractor_version()
+    engine = ocr_engine() if args.ocr else None
     counts = {"extracted": 0, "failed": 0, "missing": 0}
     with ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
         for outcome in pool.map(extract_one, [args.cache_dir] * len(todo), todo,
-                                [extractor] * len(todo), chunksize=4):
+                                [extractor] * len(todo), [engine] * len(todo), chunksize=4):
             counts[outcome] += 1
     print(f"{len(shas)} selected, {done} already extracted; "
           f"extracted {counts['extracted']}, failed {counts['failed']}, "
