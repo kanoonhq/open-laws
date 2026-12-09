@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-VERSION = "v0.4.0"  # the dataset (build) version; the crawler's User-Agent uses it too
+VERSION = "v0.5.0"  # the dataset (build) version; the crawler's User-Agent uses it too
 V011_COMMIT = "7222593"  # the v0.1.1 release commit whose data/ tree is the build input
 REPO_URL = "https://github.com/kanoonhq/open-laws"
 

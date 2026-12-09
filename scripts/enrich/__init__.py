@@ -45,6 +45,8 @@ MIRROR_RECORDS = "mirror_records"
 MIRROR_TEXTS = "mirror_texts"
 # The first dataset version with the State Act and subordinate tables (spec #20).
 V040 = (0, 4, 0)
+# The first with the Central supplement: mirror Central Acts the v0.1.1 corpus lacks.
+V050 = (0, 5, 0)
 
 
 @dataclass(frozen=True)

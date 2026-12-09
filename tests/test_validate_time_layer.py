@@ -49,7 +49,7 @@ def update(key: str, value: str, **changes: object):
 
 
 def test_build_is_v030_and_validates(built: BuildOutput) -> None:
-    assert built.manifest()["version"] == "v0.4.0"
+    assert built.manifest()["version"] == "v0.5.0"
     result = run_validator(built.dir)
     assert result.returncode == 0, result.stdout
 

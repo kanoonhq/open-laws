@@ -22,7 +22,7 @@ metadata) have no Type and are skipped.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import pyarrow as pa
@@ -123,6 +123,13 @@ def state_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
         m = r["metadata"]
         key = (locations[m["Location"]][0], doc_type(m["Short Title"]), m["Act Year"], m["Act Number"])
         groups.setdefault(key, []).append(r)
+    return grouped_works(groups)
+
+
+def grouped_works(groups: Mapping[tuple[str, str, str, str], Rows]) -> list[tuple[str, str, Rows]]:
+    """(work_id, jurisdiction, records) per (jurisdiction, doc_type, Act Year,
+    Act Number) group, in work_id order, each group's records sorted with its
+    lowest-numbered DSpace item first and records without a PDF last."""
     works = []
     for (code, kind, year, number), group in groups.items():
         group.sort(key=lambda r: (0, dspace_item(r), pdf_sha256(r["gcs_link"]), r["id"])
@@ -140,24 +147,25 @@ def provenance(record: Row) -> Row:
             "mirror_url": mirror_url(sha), "source_sha256": sha}
 
 
-def build(tables: Mapping[str, Rows]) -> Rows:
-    by_code = {j["code"]: j for j in tables[jurisdictions_stage.FILE]}
-    locations = load_locations(tables[jurisdictions_stage.FILE])
+def work_rows(works: list[tuple[str, str, Rows]], documents: Rows,
+              fields: Callable[[str, Row, str | None], Row]) -> Rows:
+    """One row per work: fields(jurisdiction, metadata, enactment date) gives
+    its own columns; document_count, text_status and section_count come from
+    its documents, the rest from its first record."""
     statuses: dict[str, list[str]] = {}
     section_counts: dict[str, int] = {}
-    for d in tables[DOCUMENTS_FILE]:
+    for d in documents:
         statuses.setdefault(d["work_id"], []).append(d["text_status"])
         # A work's documents are versions of it (re-uploads, consolidations), not parts: its most-segmented one counts.
         section_counts[d["work_id"]] = max(section_counts.get(d["work_id"], 0), d["section_count"])
     rows = []
-    for work_id, code, records in state_works(tables):
+    for work_id, code, records in works:
         m = records[0]["metadata"]
         enacted = parse_date(m.get("Enactment Date"))
         work_statuses = statuses.get(work_id, [])
         rows.append({
-            "work_id": work_id, "jurisdiction": code,
-            "enacting_jurisdiction": enacting_jurisdiction(code, locations[m["Location"]][1], enacted, by_code),
-            "location": m["Location"], "doc_type": work_id.split("/")[1], "act_year": int(m["Act Year"]),
+            "work_id": work_id, **fields(code, m, enacted),
+            "doc_type": work_id.split("/")[1], "act_year": int(m["Act Year"]),
             "act_number": m["Act Number"], "title": m["Short Title"], "long_title": m.get("Long Title"),
             "department": m.get("Department"), "enactment_date": enacted,
             "enforcement_date": parse_date(m.get("Enforcement Date")),
@@ -167,6 +175,17 @@ def build(tables: Mapping[str, Rows]) -> Rows:
             **provenance(records[0]),
         })
     return rows
+
+
+def build(tables: Mapping[str, Rows]) -> Rows:
+    by_code = {j["code"]: j for j in tables[jurisdictions_stage.FILE]}
+    locations = load_locations(tables[jurisdictions_stage.FILE])
+
+    def fields(code: str, m: Row, enacted: str | None) -> Row:
+        return {"jurisdiction": code,
+                "enacting_jurisdiction": enacting_jurisdiction(code, locations[m["Location"]][1], enacted, by_code),
+                "location": m["Location"]}
+    return work_rows(state_works(tables), tables[DOCUMENTS_FILE], fields)
 
 
 def coverage(rows: Rows) -> Coverage:

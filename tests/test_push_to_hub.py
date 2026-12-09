@@ -44,16 +44,20 @@ def test_a_table_without_a_config_is_refused() -> None:
         dataset_card(CARD, files)
 
 
-def test_the_repository_card_has_a_config_for_every_v040_table() -> None:
+def test_the_repository_card_has_a_config_for_every_v050_table() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     files = ["indian_central_acts.parquet", "indian_central_act_sections.parquet", "central_act_footnotes.parquet",
              "criminal_law_mappings.parquet", "indian_act_section_versions.parquet", "amendment_events.parquet",
              "judicial_events.parquet", "jurisdictions.parquet", "state_amendments.parquet",
              "indian_state_acts.parquet", "indian_state_act_documents.parquet",
-             "indian_state_act_sections/IN-MH.parquet", "subordinate_legislation.parquet"]
+             "indian_state_act_sections/IN-MH.parquet", "subordinate_legislation.parquet",
+             "indian_central_acts_supplement.parquet", "indian_central_act_supplement_documents.parquet",
+             "indian_central_act_supplement_sections.parquet"]
     card = dataset_card(readme, files)
     for config, data_files in [("state_acts", "indian_state_acts.parquet"),
                                ("state_documents", "indian_state_act_documents.parquet"),
                                ("state_sections", "indian_state_act_sections/*.parquet"),
-                               ("subordinate", "subordinate_legislation.parquet")]:
+                               ("subordinate", "subordinate_legislation.parquet"),
+                               ("central_supplement", "indian_central_acts_supplement.parquet"),
+                               ("central_supplement_sections", "indian_central_act_supplement_sections.parquet")]:
         assert f"- config_name: {config}\n  data_files: {data_files}\n" in card

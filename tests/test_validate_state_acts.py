@@ -55,7 +55,7 @@ def test_rejects_a_repeated_id(built: BuildOutput, tmp_path: Path, name: str, mu
 def test_rejects_a_document_of_an_unknown_work(built: BuildOutput, tmp_path: Path) -> None:
     broken = corrupt_output(built, tmp_path / "bad", DOCUMENTS,
                             update("document_id", "in-ap/act/1960/2/doc/9000", work_id="in-ap/act/1960/99"))
-    rejects(broken, "in-ap/act/1960/2/doc/9000: work_id in-ap/act/1960/99 is not a State work")
+    rejects(broken, "in-ap/act/1960/2/doc/9000: work_id in-ap/act/1960/99 is not a work of indian_state_acts.parquet")
 
 
 @pytest.mark.parametrize(("name", "mutate", "message"), [
@@ -93,7 +93,7 @@ def test_rejects_a_mirror_url_that_disagrees_with_source_sha256(built: BuildOutp
     (update("id", MH_RULES, parent_work_id=None),
      f"{MH_RULES}: a State item (IN-MH) needs a parent_work_id and no parent_act_id"),
     (update("id", IPC_NOTIFICATION, parent_work_id=MH),
-     f"{IPC_NOTIFICATION}: a Central item has parent_work_id {MH}"),
+     f"{IPC_NOTIFICATION}: parent_work_id {MH} is not a Central supplement work of an unresolved parent"),
     (update("id", MH_RULES, parent_jurisdiction="IN-KL"),
      f"{MH_RULES}: parent_jurisdiction IN-KL but its work {MH} is IN-MH"),
 ])

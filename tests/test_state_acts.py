@@ -6,9 +6,13 @@ indian_state_act_documents.parquet."""
 from __future__ import annotations
 
 import shutil
+import sys
 from pathlib import Path
 
-from conftest import MIRROR_DIR, BuildOutput, load_fixture_rows, run_build, run_validator, write_input_dir
+from conftest import MIRROR_DIR, ROOT, BuildOutput, load_fixture_rows, run_build, run_validator, write_input_dir
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from enrich.state_act_documents import classify_text  # noqa: E402
 
 WORKS = "indian_state_acts.parquet"
 DOCUMENTS = "indian_state_act_documents.parquet"
@@ -179,7 +183,5 @@ def test_a_pdf_without_a_text_record_fails_the_build(tmp_path: Path) -> None:
 
 
 def test_a_text_record_of_a_body_that_is_not_a_pdf_is_status_not_a_pdf() -> None:
-    from enrich.state_act_documents import classify_text
-
     assert classify_text({"text": None, "not_pdf": True, "error": "not a PDF: b'<html>'"}) == {
         "text_source": "none", "text_status": "not_a_pdf", "language": None, "is_art_348_translation": False}

@@ -2,6 +2,21 @@
 
 All notable changes to Open Laws India are recorded here. Versions follow the dataset release tags.
 
+## v0.5.0 (unreleased)
+
+The Central supplement: the 105 Central works the India Code mirror lists but the v0.1.1 corpus lacks, built from the mirror PDFs already fetched for v0.4.0. The v0.4.0 tables are unchanged apart from the subordinate catalogue's Central parents.
+
+### Added
+
+- **`indian_central_acts_supplement`** (config `central_supplement`): 105 works (`in-central/{doc_type}/{year}/{number}`, legacy `act_id`, `ministry`, `department`, dates, `text_status`, provenance), 31 of them from 2019–2024, including the Code on Wages, 2019, the Code on Social Security, 2020, the Mediation Act, 2023 and the Telecommunications Act, 2023. A work joins only when no corpus Act has its `act_id` or the same `act_number`.
+- **`indian_central_act_supplement_documents`** and **`indian_central_act_supplement_sections`** (configs `central_supplement_documents`, `central_supplement_sections`): 103 documents and 3,284 rows of **machine-extracted** text (79.6% of documents segmented), with the State tables' columns and rules.
+- **Validator**: the document and section checks run on the supplement tables too; State rows are never `IN-CENTRAL` and supplement rows always are; no supplement work duplicates a corpus Act.
+
+### Changed
+
+- **`subordinate_legislation`**: a Central item whose parent is a supplement work names it in `parent_work_id`, so all 365 Central parents resolve (357 to `indian_central_acts`, 8 to the supplement). New census key `central_parents_in_supplement`.
+- The JSON schemas of the State documents and section rows accept `IN-CENTRAL` rows (the supplement shares them).
+
 ## v0.4.0 (unreleased)
 
 State Acts of 35 States and UTs (all India Code lists; Lakshadweep has none), and a catalogue of subordinate legislation, built from a public, checksummed mirror of India Code (spec #20). India Code and legislative.gov.in refuse this project's honest crawler with HTTP 403, and a browser User-Agent is never spoofed, so the direct crawl planned in PROCUREMENT_PLAN Phases 2, 4 and 5 is replaced by the mirror. The v0.3.0 tables are unchanged.

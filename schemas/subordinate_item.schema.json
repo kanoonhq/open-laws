@@ -15,7 +15,7 @@
       "description": "{parent_id}~{category}/{sha256[:16]}; -2, -3, ... for further items of the same parent, category and PDF, in (date, title) order. parent_id is the State work_id, or in-central/act/{year}/{number} for a Central Act"
     },
     "parent_jurisdiction": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+|CENTRAL)$", "description": "The parent's jurisdiction: the State work's, or IN-CENTRAL"},
-    "parent_work_id": {"type": ["string", "null"], "description": "indian_state_acts.work_id of a State parent; null for a Central parent"},
+    "parent_work_id": {"type": ["string", "null"], "description": "indian_state_acts.work_id of a State parent; for a Central parent missing from the corpus, its indian_central_acts_supplement.work_id; else null"},
     "parent_act_id": {"type": ["string", "null"], "pattern": "^A[0-9]{4}-[0-9]+$", "description": "indian_central_acts.act_id of a Central parent, matched on Act Year and Act Number; null when unresolved or a State parent"},
     "parent_title": {"type": "string", "description": "The parent's Short Title in the mirror metadata (identifies an unresolved Central parent)"},
     "category": {"type": "string", "enum": ["Notifications", "Rules", "Circulars", "Regulations", "Orders", "Ordinances", "Statutes"], "description": "India Code's section of the Act page the item is listed under"},

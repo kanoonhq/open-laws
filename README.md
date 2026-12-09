@@ -48,6 +48,12 @@ configs:
   data_files: indian_state_act_sections.parquet
 - config_name: subordinate
   data_files: subordinate_legislation.parquet
+- config_name: central_supplement
+  data_files: indian_central_acts_supplement.parquet
+- config_name: central_supplement_documents
+  data_files: indian_central_act_supplement_documents.parquet
+- config_name: central_supplement_sections
+  data_files: indian_central_act_supplement_sections.parquet
 ---
 
 # Open Laws India (`kanoonhq/open-laws`)
@@ -67,7 +73,8 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 - **Criminal Transition Mappings**: 107 key provisions (IPC→BNS, CrPC→BNSS, IEA→BSA)
 - **Time layer (v0.3.0)**: 28,659 amendment events, 64,172 section-version slices, 4 judicial events, 47 jurisdictions and 617 state amendments. Most history before the current text is `unknown`/`unavailable` until gazette sources arrive; see [Time layer](#time-layer-v030).
 - **State Acts (v0.4.0)**: 9,170 works and 9,999 documents from 35 States and UTs (every one India Code lists State Acts for; Lakshadweep has no legislature and none), with 244,384 section rows of **machine-extracted** text (82.4% of documents with text segmented into sections), and a catalogue of 48,865 rules, notifications, orders and other subordinate instruments under State and Central Acts. Built from a checksummed mirror of India Code; see [State Acts and subordinate legislation](#state-acts-and-subordinate-legislation-v040).
-- **Coverage**: Central Acts, and State Acts as India Code held them in mid-2024. Not yet included: Central Acts enacted after the 2023 criminal codes (2023–2026), the Constitution of India, State Acts made after mid-2024, the text of subordinate legislation (catalogue only), and the historical wording of most sections.
+- **Central supplement (v0.5.0)**: 105 Central Acts India Code lists but the main corpus lacks, among them the Code on Wages, 2019, the Code on Social Security, 2020, the Mediation Act, 2023, the Telecommunications Act, 2023 and the Central Excise Act, 1944, with 3,284 section rows of **machine-extracted** text; see [Central supplement](#central-supplement-v050).
+- **Coverage**: Central Acts, and State Acts as India Code held them in mid-2024. Not yet included: Central Acts enacted after mid-2024, the Constitution of India, State Acts made after mid-2024, the text of subordinate legislation (catalogue only), and the historical wording of most sections.
 - **License**: [CC0 1.0 Universal (Public Domain Dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ---
@@ -89,6 +96,9 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 | `indian_state_act_documents.parquet` | `state_documents` | One row per PDF of a work (9,999): `document_id`, `text_source`, `text_status`, `language`, `is_art_348_translation`, `segmentation`, `section_count` and provenance. |
 | `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (244,384 rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
 | `subordinate_legislation.parquet` | `subordinate` | A catalogue (metadata, no text) of 48,865 rules, notifications, circulars, regulations, orders, ordinances and statutes, each attached to its parent State work or Central Act. |
+| `indian_central_acts_supplement.parquet` | `central_supplement` | One row per Central work in the India Code mirror but not in `indian_central_acts` (105): `work_id` (`in-central/act/2019/29`), legacy `act_id`, title, year, number, ministry, dates, `document_count`, `section_count`, `text_status` and provenance. |
+| `indian_central_act_supplement_documents.parquet` | `central_supplement_documents` | One row per PDF of a supplement work (103), with the columns of `indian_state_act_documents`. |
+| `indian_central_act_supplement_sections.parquet` | `central_supplement_sections` | Machine-extracted text of every supplement document (3,284 rows), with the columns of `indian_state_act_sections`. |
 | `indian_central_acts_complete.jsonl.gz` | — | Hierarchical complete archive (each line is an Act with nested sections and footnotes). |
 | `manifest.json` | — | Row counts, sizes and SHA-256 checksums for every file, plus a `coverage` report (footnote linkage; events by operation; slices by `status` and `text_status`; judicial events by effect; jurisdiction and state-amendment counts; the State Act census per jurisdiction: works, documents, text status, segmented share and subordinate items). |
 
@@ -207,7 +217,7 @@ Given the same inputs and `--timestamp` (default: `SOURCE_DATE_EPOCH`, else the 
 
 ## State Acts and subordinate legislation (v0.4.0)
 
-v0.4.0 adds the Acts of every State and Union territory on India Code (36 jurisdictions) and a catalogue of the subordinate legislation made under State and Central Acts.
+v0.4.0 adds the Acts of every State and Union territory on India Code (35 jurisdictions: India Code lists no Lakshadweep Acts) and a catalogue of the subordinate legislation made under State and Central Acts.
 
 > **Machine-extracted text.** State Act text is extracted by `pdftotext` from the PDFs India Code publishes, often from an OCR layer the uploader made. It is **not verbatim** and has not been proofread: expect OCR errors, margin notes interleaved with the text, and broken words. Read `text_source` and `text_status` on every document, and check the PDF (`pdf_url`, or the byte-identical `mirror_url`) before relying on any wording.
 
@@ -291,7 +301,25 @@ For a v0.4.0 manifest the validator also checks that:
 - `mirror_url` is the archive.org URL of the PDF named by `source_sha256` (null exactly when it is);
 - every subordinate item's parent resolves: `parent_work_id` to an `indian_state_acts` work of the same jurisdiction, and `parent_act_id` to an `indian_central_acts` row.
 
+From v0.5.0 the same document and section checks run on the Central supplement tables, and the validator also checks that:
+
+- State table rows are never `IN-CENTRAL` and supplement rows always are;
+- no supplement work is an Act the corpus holds, by `act_id` or by the year of an Act's `act_number`;
+- a Central subordinate item's `parent_work_id`, when set, is a supplement work, and only when `parent_act_id` is null.
+
 That the rows tile the extracted text is checked by the build tests against the text records; `data/` does not ship the text records.
+
+---
+
+## Central supplement (v0.5.0)
+
+The main Central corpus (`indian_central_acts`, from India Code's structured data) has 861 Acts and only three from 2023. The India Code mirror lists 105 Central works the corpus lacks: 31 from 2019 to 2024 (the Labour Codes, the Mediation Act, the Telecommunications Act, the Post Office Act and others), the Central Excise Act, 1944, and pre-1947 Acts India Code files as Central (many Bengal, Bombay and Central Provinces Acts). v0.5.0 adds them as three tables built exactly as the State ones are:
+
+- **`indian_central_acts_supplement`** (config `central_supplement`): one row per work, `work_id = in-central/{doc_type}/{year}/{number}`, with the legacy `act_id` (`A2019-29`), `ministry` and `department` from the mirror. A work is in the supplement only when no corpus Act has its `act_id`, or an `act_number` of the same number and year (the LLP Act, 2008 is `A2008-6` in the corpus but Act 6 of 2009), so no Act is in both. 103 works have a PDF with extracted text; 2 have no PDF.
+- **`indian_central_act_supplement_documents`** (config `central_supplement_documents`): one row per PDF, with the columns, classification and segmentation of the State documents.
+- **`indian_central_act_supplement_sections`** (config `central_supplement_sections`): 3,284 rows of **machine-extracted** text (82 of 103 documents segmented into sections, 79.6%).
+
+The supplement's text is machine-extracted, like the State Acts' (see the note above): it is not the verbatim text of `indian_central_act_sections`, and it has no footnotes, amendment events or section versions. Subordinate items under these Acts now name their supplement work in `parent_work_id`, so all 365 Central parents in the catalogue resolve (357 to `indian_central_acts`, 8 to the supplement). India Code files a few State Acts (e.g. the Madhya Pradesh Aadhaar Act, 2019) and pre-Independence provincial Acts as Central; the supplement keeps India Code's classification.
 
 ---
 

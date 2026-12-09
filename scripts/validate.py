@@ -56,6 +56,8 @@ from enrich import judicial_events as judicial_events_stage
 from enrich import jurisdictions as jurisdictions_stage
 from enrich import mappings as mappings_stage
 from enrich import section_versions as section_versions_stage
+from enrich import central_supplement as central_supplement_stage
+from enrich import central_supplement_sections as central_supplement_sections_stage
 from enrich import state_act_sections as state_act_sections_stage
 from enrich import state_acts as state_acts_stage
 from enrich import state_amendments as state_amendments_stage
@@ -485,7 +487,9 @@ def check_time_layer(tables: dict[str, Rows]) -> list[str]:
     return errors
 
 
-def state_section_errors(tables: dict[str, Rows]) -> list[str]:
+def state_section_errors(tables: dict[str, Rows], works_file: str = state_acts_stage.FILE,
+                         documents_file: str = state_acts_stage.DOCUMENTS_FILE,
+                         sections_file: str = state_act_sections_stage.FILE) -> list[str]:
     """Every section row's document exists and shares its work; every
     extracted document has rows (ordinals 1..n: one document row, or an
     optional preamble and its sections), no other document has any; each
@@ -493,10 +497,10 @@ def state_section_errors(tables: dict[str, Rows]) -> list[str]:
     (its most-segmented document's), agree with the rows. The rows conserve
     the text: their full_text lengths sum to the document's text_chars, less
     at most one space dropped at each of the rows - 1 cuts."""
-    documents = {d["document_id"]: d for d in tables[state_acts_stage.DOCUMENTS_FILE]}
+    documents = {d["document_id"]: d for d in tables[documents_file]}
     rows: dict[str, Rows] = defaultdict(list)
     bad = []
-    for s in tables[state_act_sections_stage.FILE]:
+    for s in tables[sections_file]:
         if (d := documents.get(s["document_id"])) is None:
             bad.append(f"{s['id']}: document_id {s['document_id']} is not a document")
             continue
@@ -527,7 +531,7 @@ def state_section_errors(tables: dict[str, Rows]) -> list[str]:
         if d["text_chars"] is None or not d["text_chars"] - (len(doc_rows) - 1) <= chars <= d["text_chars"]:
             bad.append(f"{document_id}: section rows hold {chars} characters of its {d['text_chars']}-character "
                        f"text ({len(doc_rows)} rows)")
-    for w in tables[state_acts_stage.FILE]:
+    for w in tables[works_file]:
         if w["section_count"] != most_sections[w["work_id"]]:
             bad.append(f"{w['work_id']}: section_count {w['section_count']} but its most-segmented document "
                        f"has {most_sections[w['work_id']]}")
@@ -541,20 +545,48 @@ STATE_IDS = {
     state_acts_stage.DOCUMENTS_FILE: "document_id",
     state_act_sections_stage.FILE: "id",
     subordinate_stage.FILE: "id",
+    central_supplement_stage.FILE: "work_id",
+    central_supplement_stage.DOCUMENTS_FILE: "document_id",
+    central_supplement_sections_stage.FILE: "id",
+}
+# The mirror tables: (works, documents, section rows) of the State Acts and of
+# the Central supplement (v0.5.0), and whether their rows are IN-CENTRAL.
+MIRROR_TABLES = {
+    (state_acts_stage.FILE, state_acts_stage.DOCUMENTS_FILE, state_act_sections_stage.FILE): False,
+    (central_supplement_stage.FILE, central_supplement_stage.DOCUMENTS_FILE,
+     central_supplement_sections_stage.FILE): True,
 }
 
 
 def state_id_errors(tables: dict[str, Rows]) -> list[str]:
-    """Every State work, document, section row and subordinate item has its own ID."""
+    """Every State or supplement work, document, section row and subordinate item has its own ID."""
     return [f"{name}: duplicate {key} {value}" for name, key in STATE_IDS.items()
-            for value in repeated_keys([r[key] for r in tables[name]])]
+            for value in repeated_keys([r[key] for r in tables.get(name, [])])]
 
 
 def state_reference_errors(tables: dict[str, Rows]) -> list[str]:
-    """Every document's work is a State work."""
-    work_ids = {w["work_id"] for w in tables[state_acts_stage.FILE]}
-    return [f"{d['document_id']}: work_id {d['work_id']} is not a State work"
-            for d in tables[state_acts_stage.DOCUMENTS_FILE] if d["work_id"] not in work_ids]
+    """Every document's work is a work of its own table."""
+    bad = []
+    for works, documents, _ in MIRROR_TABLES:
+        work_ids = {w["work_id"] for w in tables.get(works, [])}
+        bad += [f"{d['document_id']}: work_id {d['work_id']} is not a work of {works}"
+                for d in tables.get(documents, []) if d["work_id"] not in work_ids]
+    return bad
+
+
+def mirror_scope_errors(tables: dict[str, Rows]) -> list[str]:
+    """State table rows are never IN-CENTRAL; Central supplement rows always are."""
+    return [f"{row.get('id') or row.get('document_id') or row['work_id']}: jurisdiction {row['jurisdiction']} "
+            f"in {name}" for files, central in MIRROR_TABLES.items() for name in files
+            for row in tables.get(name, []) if (row["jurisdiction"] == subordinate_stage.CENTRAL) != central]
+
+
+def supplement_act_errors(tables: dict[str, Rows]) -> list[str]:
+    """No Central supplement work is an Act the corpus already holds (by act_id,
+    or by act_number year: central_index)."""
+    index = central_supplement_stage.central_index(tables[ACTS])
+    return [f"{w['work_id']}: act_id {w['act_id']} is the corpus Act {index[w['act_id']]}"
+            for w in tables.get(central_supplement_stage.FILE, []) if w["act_id"] in index]
 
 
 # Table -> (row label column, jurisdiction code columns)
@@ -562,6 +594,8 @@ STATE_CODE_COLUMNS = {
     state_acts_stage.FILE: ("work_id", ("jurisdiction", "enacting_jurisdiction")),
     state_acts_stage.DOCUMENTS_FILE: ("document_id", ("jurisdiction",)),
     subordinate_stage.FILE: ("id", ("parent_jurisdiction",)),
+    central_supplement_stage.FILE: ("work_id", ("jurisdiction",)),
+    central_supplement_stage.DOCUMENTS_FILE: ("document_id", ("jurisdiction",)),
 }
 
 
@@ -570,7 +604,7 @@ def state_code_errors(tables: dict[str, Rows]) -> list[str]:
     code (an ISO alias is not a code: it resolves to one)."""
     codes = {j["code"] for j in tables[jurisdictions_stage.FILE]}
     return [f"{row[key]}: {column} {row[column]} is not a jurisdiction code"
-            for name, (key, columns) in STATE_CODE_COLUMNS.items() for row in tables[name]
+            for name, (key, columns) in STATE_CODE_COLUMNS.items() for row in tables.get(name, [])
             for column in columns if row[column] is not None and row[column] not in codes]
 
 
@@ -579,7 +613,7 @@ def mirror_url_errors(tables: dict[str, Rows]) -> list[str]:
     URL of the PDF named source_sha256, and null exactly when it is."""
     bad = []
     for name, key in STATE_IDS.items():
-        for row in tables[name]:
+        for row in tables.get(name, []):
             if "mirror_url" not in row or "source_sha256" not in row:
                 continue
             sha = row["source_sha256"]
@@ -590,16 +624,19 @@ def mirror_url_errors(tables: dict[str, Rows]) -> list[str]:
 
 def subordinate_parent_errors(tables: dict[str, Rows]) -> list[str]:
     """A State item's parent_work_id is a State work of its parent_jurisdiction
-    (and it has no parent_act_id); a Central item has no parent_work_id, and
-    its parent_act_id, when resolved, is a Central Act."""
+    (and it has no parent_act_id); a Central item's parent_act_id, when
+    resolved, is a Central Act, and its parent_work_id, when set, is a Central
+    supplement work (never both)."""
     works = {w["work_id"]: w for w in tables[state_acts_stage.FILE]}
+    supplement = {w["work_id"] for w in tables.get(central_supplement_stage.FILE, [])}
     act_ids = {a["act_id"] for a in tables[ACTS]}
     bad = []
     for i in tables[subordinate_stage.FILE]:
         where, work_id, act_id = i["id"], i["parent_work_id"], i["parent_act_id"]
         if i["parent_jurisdiction"] == subordinate_stage.CENTRAL:
-            if work_id is not None:
-                bad.append(f"{where}: a Central item has parent_work_id {work_id}")
+            if work_id is not None and (act_id is not None or work_id not in supplement):
+                bad.append(f"{where}: parent_work_id {work_id} is not a Central supplement work of an "
+                           "unresolved parent")
             if act_id is not None and act_id not in act_ids:
                 bad.append(f"{where}: parent_act_id {act_id} is not a Central Act")
         elif work_id is None or act_id is not None:
@@ -618,6 +655,9 @@ def check_state_tables(tables: dict[str, Rows]) -> list[str]:
     errors = report("State Act and subordinate IDs are unique", state_id_errors(tables))
     errors += report("State Act documents belong to known works", state_reference_errors(tables))
     errors += report("State Act and subordinate jurisdiction codes resolve", state_code_errors(tables))
+    errors += report("State tables hold no Central rows; Central supplement tables only Central ones",
+                     mirror_scope_errors(tables))
+    errors += report("Central supplement works are not Acts the corpus holds", supplement_act_errors(tables))
     errors += report("mirror_url agrees with source_sha256", mirror_url_errors(tables))
     errors += report("Subordinate items resolve to their parent State work or Central Act",
                      subordinate_parent_errors(tables))
@@ -668,9 +708,11 @@ def main() -> int:
         errors += check_invariants(tables, v020)
         if v030:
             errors += check_time_layer(tables)
-        if state_act_sections_stage.FILE in tables:
-            errors += report("State Act section rows hold each extracted document's text once, "
-                             "consistent with its segmentation", state_section_errors(tables))
+        for works, documents, sections in MIRROR_TABLES:
+            if sections in tables:
+                errors += report(f"{sections} rows hold each extracted document's text once, "
+                                 "consistent with its segmentation",
+                                 state_section_errors(tables, works, documents, sections))
         if is_v040(manifest):
             errors += check_state_tables(tables)
         if v020:
