@@ -20,7 +20,8 @@ the State Act ones are, so their text is machine-extracted too.
   the same way, as one-document works (doc/1) with source prs or constitution
   (india_code_mirror otherwise). An Act's number, assent date and short title
   are read from its gazette text ("No. 12 of 2025", "received the assent of the
-  President on the 4th April, 2025", "This Act may be called the ..."); where
+  President on the 4th April, 2025", "This Act may be called the ...", else
+  PRS's listing title when that is missing or garbled); where
   the text is too garbled, curated/gazette_act_numbers.csv gives the number,
   and a gazette Act with neither fails the build. A gazette Act is left out
   when the corpus or the mirror already has it (same doc_type, year and number).
@@ -88,24 +89,29 @@ def central_index(acts: Rows) -> dict[str, str]:
     return index
 
 
-def read_gazette_numbers(curated_dir: Path = CURATED_DIR) -> dict[str, tuple[str, str]]:
-    """sha256 -> (act_year, act_number) from curated/gazette_act_numbers.csv."""
+def read_gazette_numbers(curated_dir: Path = CURATED_DIR) -> dict[str, tuple[str, str] | None]:
+    """sha256 -> (act_year, act_number) from curated/gazette_act_numbers.csv
+    (# lines are comments); None for a PDF the file excludes (empty act_number)."""
     path = curated_dir / GAZETTE_NUMBERS_CSV
     if not path.exists():
         return {}
-    with path.open(encoding="utf-8", newline="") as f:
-        return {r["sha256"]: (r["act_year"], r["act_number"]) for r in csv.DictReader(f)}
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    return {r["sha256"]: (r["act_year"], r["act_number"]) if r["act_number"] else None
+            for r in csv.DictReader(lines)}
 
 
-def gazette_metadata(line: Row, text: str, curated: Mapping[str, tuple[str, str]]) -> Row:
-    """The mirror-style metadata of a gazette Act (or the Constitution) from its text."""
+def gazette_metadata(line: Row, text: str, curated: Mapping[str, tuple[str, str] | None]) -> Row | None:
+    """The mirror-style metadata of a gazette Act (or the Constitution) from its
+    text; None for a PDF the curated file excludes."""
     if line.get("doc_type") == "constitution":
         return {"Short Title": line["title"], "Doc Type": "constitution", "Source": line["source"], **CONSTITUTION}
     flat = " ".join(text.split())
     header = flat[:end.start()] if (end := HEADER_END.search(flat)) else flat[:4000]
     found = next((m for pattern in GAZETTE_NUMBERS if (m := pattern.search(header))), None)
     if line["sha256"] in curated:
-        year, number = curated[line["sha256"]]
+        if (numbered := curated[line["sha256"]]) is None:
+            return None
+        year, number = numbered
     elif found:
         number, year = found[1], found[2]
     else:
@@ -114,7 +120,9 @@ def gazette_metadata(line: Row, text: str, curated: Mapping[str, tuple[str, str]
     assent = next((m for pattern in ASSENT if (m := pattern.search(header))), None)
     enacted = iso_date(assent[3], MONTHS[assent[2].lower()], assent[1]) if assent else None
     title = SHORT_TITLE.search(flat)
-    return {"Short Title": f"The {title[1]}" if title else line["title"], "Act Year": year,
+    # A poor OCR layer can garble the title ("Wild Life (Protection, Amendment"): then PRS's listing title.
+    short = f"The {title[1]}" if title and title[1].count("(") == title[1].count(")") else line["title"]
+    return {"Short Title": short, "Act Year": year,
             "Act Number": str(int(number)), "Enactment Date": enacted, "Doc Type": "act",
             "Source": line["source"]}
 
@@ -138,13 +146,19 @@ def central_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
         if act_id_for(m["Act Year"], m["Act Number"]) in index:
             continue
         groups.setdefault((CENTRAL, doc_type(m["Short Title"]), m["Act Year"], m["Act Number"]), []).append(r)
+    def same_work(key: tuple[str, str, str, str]) -> tuple[str, int, str]:
+        """A work key as its work_id sees it: the mirror zero-pads some numbers ("07")."""
+        return key[1], int(key[2]), key[3].lstrip("0") or "0"
+    mirror = {same_work(key) for key in groups}
     texts = {t["sha256"]: t.get("text") or "" for t in tables[MIRROR_TEXTS]}
     curated = read_gazette_numbers()
     gazette: dict[tuple[str, str, str, str], Rows] = {}
     for line in tables.get(GAZETTE_RECORDS, []):
         m = gazette_metadata(line, texts.get(line["sha256"], ""), curated)
+        if m is None:
+            continue
         key = (CENTRAL, m["Doc Type"], m["Act Year"], m["Act Number"])
-        if key in groups or (m["Doc Type"] == "act" and act_id_for(m["Act Year"], m["Act Number"]) in index):
+        if same_work(key) in mirror or (m["Doc Type"] == "act" and act_id_for(m["Act Year"], m["Act Number"]) in index):
             continue
         gazette.setdefault(key, []).append(gazette_record(line, m))
     return grouped_works({**groups, **gazette})

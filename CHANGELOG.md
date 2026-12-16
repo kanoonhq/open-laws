@@ -2,6 +2,23 @@
 
 All notable changes to Open Laws India are recorded here. Versions follow the dataset release tags.
 
+## v0.7.0 (unreleased)
+
+Central Acts after mid-2024 and the Constitution of India. India Code moved to `indiacode.gov.in`, whose robots.txt answers HTTP 500 (the crawl policy reads that as "disallow everything"), and legislative.gov.in still refuses the crawler, so both come from other sources.
+
+### Added
+
+- **PRS crawler** (`scripts/crawlers/prs.py`): the Gazette of India copies of Acts of Parliament that PRS Legislative Research hosts (159 PDFs from 2019 to 2026), fetched under its robots.txt `Crawl-delay: 10`.
+- **Constitution fetcher** (`scripts/crawlers/constitution.py`): the Ministry of Law and Justice's English text as on 1 May 2026 (through the 106th Amendment), the India Code PDF republished in a pinned Hugging Face revision, verified by SHA-256. The text is extracted here, not taken from that dataset's JSON.
+- **`indian_central_acts_supplement`** gains a `source` column (`india_code_mirror`, `prs`, `constitution`) and 118 works: 117 Acts of 2019–2026 that neither the corpus nor the mirror had (mostly amending Acts, which India Code does not list separately, and every Act after mid-2024 PRS hosts), and the Constitution (`in-central/constitution/1950/1`, 473 articles as section rows). Act number, assent date and short title come from the gazette header; `curated/gazette_act_numbers.csv` gives the numbers the Bill overlay garbles (16) and excludes 2 PDFs. The supplement now holds 223 works and 6,407 section rows.
+- **Client**: a robots.txt `Crawl-delay` longer than the 500 ms interval sets the pace for that host.
+- **Build**: `--gazette-dir` (repeatable; default `.cache/prs` and `.cache/constitution`).
+- **Validator**: a gazette document has no `mirror_url` or `dspace_item`; State and mirror documents always have both.
+
+### Changed
+
+- The supplement and document JSON schemas allow `doc_type` `constitution`, a null `act_id` (the Constitution), and a null `mirror_url`/`dspace_item` with a non-India Code `source_url` for gazette rows.
+
 ## v0.6.0 (unreleased)
 
 The text of subordinate legislation: all 23,171 PDFs behind the `subordinate_legislation` catalogue, fetched from the archive.org mirror and machine-extracted, plus English OCR for scans with no text layer. The earlier tables are unchanged apart from the State Act documents and sections that OCR gave text to.

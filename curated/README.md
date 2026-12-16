@@ -36,6 +36,14 @@ Derived-table stage modules (`scripts/enrich/`) read these files through
   not the State's own browse page: the per-State browse pages could not be
   verified from this environment (the portal blocks the crawler), so no deeper
   URL is claimed. The Locations were enumerated from the mirror's metadata.
+- `gazette_act_numbers.csv` (v0.7.0): the Act number of each PRS-hosted Gazette
+  of India PDF whose header the build cannot parse (the overprinted "AS PASSED
+  BY THE HOUSES OF PARLIAMENT" Bill text garbles "No. 12 of 2025"), keyed by
+  the PDF's SHA-256. Each number was read from the extracted header (quoted in
+  `note`) and checked against the Acts numbered before and after it that year.
+  An empty `act_number` excludes the PDF (e.g. a Hindi translation listed as
+  an Act). Read by `scripts/enrich/central_supplement.py`; a gazette Act with
+  neither a parsable nor a curated number fails the build.
 
 ## ISO 3166-2:IN verification
 
