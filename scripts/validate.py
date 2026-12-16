@@ -654,9 +654,13 @@ def subordinate_parent_errors(tables: dict[str, Rows]) -> list[str]:
 
 def subordinate_text_errors(tables: dict[str, Rows]) -> list[str]:
     """Every subordinate text is the PDF of a subordinate item, item_count is
-    the items that list it, and text is set (text_chars its length) exactly
+    the items that list it, parent_jurisdictions their sorted distinct
+    parent_jurisdiction, and text is set (text_chars its length) exactly
     when text_status is extracted."""
     listed = Counter(i["source_sha256"] for i in tables[subordinate_stage.FILE])
+    codes: defaultdict[str, set[str]] = defaultdict(set)
+    for i in tables[subordinate_stage.FILE]:
+        codes[i["source_sha256"]].add(i["parent_jurisdiction"])
     bad = []
     for t in tables.get(subordinate_texts_stage.FILE, []):
         sha, text = t["source_sha256"], t["text"]
@@ -664,6 +668,9 @@ def subordinate_text_errors(tables: dict[str, Rows]) -> list[str]:
             bad.append(f"{sha}: not the source_sha256 of a subordinate item")
         elif t["item_count"] != listed[sha]:
             bad.append(f"{sha}: item_count {t['item_count']} but {listed[sha]} items list it")
+        if sha in listed and list(t["parent_jurisdictions"]) != sorted(codes[sha]):
+            bad.append(f"{sha}: parent_jurisdictions {list(t['parent_jurisdictions'])} but its items' are "
+                       f"{sorted(codes[sha])}")
         if (text is not None) != (t["text_status"] == "extracted"):
             bad.append(f"{sha}: text_status {t['text_status']} with text {'set' if text else 'null'}")
         if t["text_chars"] != (None if text is None else len(text)):

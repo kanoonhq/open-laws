@@ -4,12 +4,17 @@
   "description": "The machine-extracted text of one PDF that subordinate_legislation.parquet lists (v0.6.0), joined to its items on source_sha256. Text fields come from the text record texts/{sha256}.json, never from the PDF at build time. Machine-extracted: not a verbatim or authoritative copy",
   "type": "object",
   "required": [
-    "source_sha256", "item_count", "pages", "producer", "creator", "extractor", "text_source", "text_status",
+    "source_sha256", "parent_jurisdictions", "item_count", "pages", "producer", "creator", "extractor", "text_source", "text_status",
     "language", "text_chars", "text", "mirror_url"
   ],
   "additionalProperties": false,
   "properties": {
     "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the PDF: subordinate_legislation.source_sha256 of the items that list it"},
+    "parent_jurisdictions": {
+      "type": "array", "minItems": 1, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+|CENTRAL)$"},
+      "description": "The distinct parent_jurisdiction codes (jurisdictions.parquet) of the subordinate items that list this PDF, sorted: usually one; several when the same PDF is listed under Acts of more than one jurisdiction"
+    },
     "item_count": {"type": "integer", "minimum": 1, "description": "Subordinate items that list this PDF"},
     "pages": {"type": ["integer", "null"], "description": "Page count from the text record"},
     "producer": {"type": ["string", "null"], "description": "PDF Producer from the text record"},

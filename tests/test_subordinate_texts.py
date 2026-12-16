@@ -29,6 +29,19 @@ def test_item_count_is_the_items_that_list_the_pdf(built: BuildOutput) -> None:
     assert (rows[NOTIFICATION]["item_count"], rows[RULES]["item_count"]) == (1, 2)
 
 
+def test_parent_jurisdictions_are_the_distinct_jurisdictions_of_its_items(built: BuildOutput) -> None:
+    rows = texts(built)
+    assert (rows[NOTIFICATION]["parent_jurisdictions"], rows[RULES]["parent_jurisdictions"]) == (["IN-MH"], ["IN-MH"])
+
+
+def test_parent_jurisdictions_disagreeing_with_the_items_fail_validation(built: BuildOutput, tmp_path: Path) -> None:
+    bad = corrupt_output(built, tmp_path / "bad", TABLE, lambda rows: [
+        {**r, "parent_jurisdictions": ["IN-CENTRAL", "IN-MH"]} if r["source_sha256"] == RULES else r for r in rows])
+    result = run_validator(bad.dir)
+    assert result.returncode != 0
+    assert f"{RULES}: parent_jurisdictions ['IN-CENTRAL', 'IN-MH'] but its items' are ['IN-MH']" in result.stdout
+
+
 def test_an_extracted_text_is_classified_and_whitespace_normalised(built: BuildOutput) -> None:
     row = texts(built)[NOTIFICATION]
     assert (row["text_source"], row["text_status"], row["language"]) == ("born_digital", "extracted", "en")
@@ -54,6 +67,7 @@ def test_coverage_counts_the_texts(built: BuildOutput) -> None:
     assert built.manifest()["coverage"]["subordinate_texts"] == {
         "pdfs": 2, "items_covered": 3, "text_source": {"born_digital": 1, "none": 1},
         "text_status": {"extracted": 1, "no_text_layer": 1}, "language": {"en": 1, "none": 1},
+        "shared_across_jurisdictions": 0, "by_parent_jurisdiction": {"IN-MH": 2},
         "text_chars": texts(built)[NOTIFICATION]["text_chars"],
     }
 
