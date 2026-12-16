@@ -103,7 +103,11 @@ def enacting_jurisdiction(code: str, historical_code: str | None, enacted: str |
         code, historical_code = predecessor, None
 
 
-def dspace_item(record: Row) -> int:
+def dspace_item(record: Row) -> int | None:
+    """The India Code DSpace item of a mirror record's PDF; None for a record
+    from outside the mirror (a gazette record, v0.7.0: it has a source)."""
+    if record.get("source"):
+        return None
     match = DSPACE_ITEM.search(record["pdf_url"])
     if match is None:
         raise ValueError(f"mirror record {record['id']}: no DSpace item in pdf_url {record['pdf_url']}")
@@ -132,7 +136,7 @@ def grouped_works(groups: Mapping[tuple[str, str, str, str], Rows]) -> list[tupl
     lowest-numbered DSpace item first and records without a PDF last."""
     works = []
     for (code, kind, year, number), group in groups.items():
-        group.sort(key=lambda r: (0, dspace_item(r), pdf_sha256(r["gcs_link"]), r["id"])
+        group.sort(key=lambda r: (0, dspace_item(r) or 0, pdf_sha256(r["gcs_link"]), r["id"])
                    if pdf_sha256(r.get("gcs_link")) else (1, 0, "", r["id"]))
         work_id = f"{code.removeprefix('IN-')}/{kind}/{int(year)}/{number.lstrip('0') or '0'}".lower()
         works.append((f"in-{work_id}", code, group))
@@ -141,6 +145,9 @@ def grouped_works(groups: Mapping[tuple[str, str, str, str], Rows]) -> list[tupl
 
 def provenance(record: Row) -> Row:
     sha = pdf_sha256(record.get("gcs_link"))
+    if record.get("source"):  # a gazette record: its own source page and PDF, no mirror copy
+        return {"source_url": record["source_url"], "pdf_url": record["pdf_url"], "mirror_url": None,
+                "source_sha256": sha}
     if sha is None:
         return {"source_url": record["source_url"], "pdf_url": None, "mirror_url": None, "source_sha256": None}
     return {"source_url": HANDLE_URL.format(item=dspace_item(record)), "pdf_url": record["pdf_url"],

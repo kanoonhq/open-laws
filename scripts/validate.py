@@ -48,6 +48,7 @@ from typing import Any
 
 import pyarrow.parquet as pq
 from crawlers.mirror import mirror_url
+from enrich.state_acts import HANDLE_URL
 from enrich import V040, Rows
 from enrich import acts as acts_stage
 from enrich import events as events_stage
@@ -610,17 +611,42 @@ def state_code_errors(tables: dict[str, Rows]) -> list[str]:
             for column in columns if row[column] is not None and row[column] not in codes]
 
 
+def gazette_work_ids(tables: dict[str, Rows]) -> set[str]:
+    """Central supplement works from outside the India Code mirror (v0.7.0)."""
+    return {w["work_id"] for w in tables.get(central_supplement_stage.FILE, [])
+            if w.get("source", central_supplement_stage.MIRROR_SOURCE) != central_supplement_stage.MIRROR_SOURCE}
+
+
 def mirror_url_errors(tables: dict[str, Rows]) -> list[str]:
     """On every State table with both columns, mirror_url is the archive.org
-    URL of the PDF named source_sha256, and null exactly when it is."""
+    URL of the PDF named source_sha256, and null exactly when it is; a
+    supplement work or document from outside the mirror has none."""
+    gazette = gazette_work_ids(tables)
     bad = []
     for name, key in STATE_IDS.items():
         for row in tables.get(name, []):
             if "mirror_url" not in row or "source_sha256" not in row:
                 continue
             sha = row["source_sha256"]
-            if row["mirror_url"] != (None if sha is None else mirror_url(sha)):
+            outside = row.get("work_id") in gazette
+            if row["mirror_url"] != (None if sha is None or outside else mirror_url(sha)):
                 bad.append(f"{row[key]}: mirror_url {row['mirror_url']} disagrees with source_sha256 {sha}")
+    return bad
+
+
+def state_source_errors(tables: dict[str, Rows]) -> list[str]:
+    """Every State document is an India Code DSpace item (dspace_item set,
+    source_url its handle), as is every mirror supplement document; only a
+    gazette supplement document has neither."""
+    gazette = gazette_work_ids(tables)
+    bad = []
+    for name in (state_acts_stage.DOCUMENTS_FILE, central_supplement_stage.DOCUMENTS_FILE):
+        for d in tables.get(name, []):
+            outside = d["work_id"] in gazette
+            if (d["dspace_item"] is None) != outside or \
+                    (not outside and d["source_url"] != HANDLE_URL.format(item=d["dspace_item"])):
+                bad.append(f"{d['document_id']}: dspace_item {d['dspace_item']} and source_url {d['source_url']} "
+                           f"do not fit a {'gazette' if outside else 'mirror'} document")
     return bad
 
 
@@ -687,6 +713,7 @@ def check_state_tables(tables: dict[str, Rows]) -> list[str]:
                      mirror_scope_errors(tables))
     errors += report("Central supplement works are not Acts the corpus holds", supplement_act_errors(tables))
     errors += report("mirror_url agrees with source_sha256", mirror_url_errors(tables))
+    errors += report("Mirror documents are India Code items; gazette documents are not", state_source_errors(tables))
     errors += report("Subordinate items resolve to their parent State work or Central Act",
                      subordinate_parent_errors(tables))
     errors += report("Subordinate texts are the PDFs of subordinate items", subordinate_text_errors(tables))

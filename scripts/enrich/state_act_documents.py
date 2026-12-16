@@ -135,11 +135,12 @@ def document_rows(tables: Mapping[str, Rows], works: list[tuple[str, str, Rows]]
                          "extract them with scripts/extract_mirror_texts.py")
     rows = []
     for work_id, code, records in works:
-        documents: dict[tuple[int, str], Rows] = {}
+        documents: dict[tuple[int | None, str], Rows] = {}
         for r in records:
             if sha := pdf_sha256(r.get("gcs_link")):
                 documents.setdefault((dspace_item(r), sha), []).append(r)
-        ids = unique_ids(f"{work_id}/doc/{item}" for item, _ in documents)
+        # A gazette document (no DSpace item) is its work's doc/1.
+        ids = unique_ids(f"{work_id}/doc/{1 if item is None else item}" for item, _ in documents)
         for document_id, ((item, sha), same) in zip(ids, documents.items(), strict=True):
             text = texts[sha]
             classified = classify_text(text)

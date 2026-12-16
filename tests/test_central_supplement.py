@@ -18,14 +18,20 @@ FEES_DOC = f"{FEES}/doc/2999"
 SHA = "b0" * 32
 
 
+def mirror_rows(output: BuildOutput, name: str) -> list[dict]:
+    """The rows of the mirror's supplement work (the fixture gazette works are tested in test_gazette_acts.py)."""
+    return [r for r in output.table(name) if r["work_id"] == FEES]
+
+
 def test_only_central_acts_missing_from_the_corpus_are_supplement_works(built: BuildOutput) -> None:
-    assert [w["work_id"] for w in built.table(WORKS)] == [FEES]
+    assert [w["work_id"] for w in built.table(WORKS) if w["source"] == "india_code_mirror"] == [FEES]
 
 
 def test_a_supplement_work_keeps_its_mirror_metadata_and_legacy_act_id(built: BuildOutput) -> None:
-    [work] = built.table(WORKS)
+    [work] = mirror_rows(built, WORKS)
     assert work == {
-        "work_id": FEES, "act_id": "A1999-99", "jurisdiction": "IN-CENTRAL", "doc_type": "act",
+        "work_id": FEES, "act_id": "A1999-99", "jurisdiction": "IN-CENTRAL", "source": "india_code_mirror",
+        "doc_type": "act",
         "act_year": 1999, "act_number": "99", "title": "The Imaginary Fees Act, 1999", "long_title": None,
         "ministry": None, "department": None, "enactment_date": "1999-12-01", "enforcement_date": None,
         "document_count": 1, "text_status": "extracted", "section_count": 2,
@@ -37,14 +43,14 @@ def test_a_supplement_work_keeps_its_mirror_metadata_and_legacy_act_id(built: Bu
 
 
 def test_a_supplement_document_is_classified_and_segmented_like_a_state_one(built: BuildOutput) -> None:
-    [doc] = built.table(DOCUMENTS)
+    [doc] = mirror_rows(built, DOCUMENTS)
     assert (doc["document_id"], doc["work_id"], doc["jurisdiction"]) == (FEES_DOC, FEES, "IN-CENTRAL")
     assert (doc["text_source"], doc["text_status"], doc["language"]) == ("born_digital", "extracted", "en")
     assert (doc["segmentation"], doc["section_count"]) == ("segmented", 2)
 
 
 def test_supplement_sections_are_machine_extracted_rows_of_the_document(built: BuildOutput) -> None:
-    rows = sorted(built.table(SECTIONS), key=lambda s: s["ordinal"])
+    rows = sorted(mirror_rows(built, SECTIONS), key=lambda s: s["ordinal"])
     assert [(s["id"], s["structural_unit"]) for s in rows] == [
         (f"{FEES_DOC}/~preamble", "preamble"), (f"{FEES_DOC}/~sec_1", "section"), (f"{FEES_DOC}/~sec_2", "section")]
     assert {(s["work_id"], s["jurisdiction"], s["language"]) for s in rows} == {(FEES, "IN-CENTRAL", "en")}
@@ -58,8 +64,9 @@ def test_a_central_subordinate_item_attaches_to_its_supplement_work(built: Build
 
 def test_manifest_census_of_the_supplement(built: BuildOutput) -> None:
     coverage = built.manifest()["coverage"]
-    assert coverage["central_supplement"]["works"] == 1
-    assert coverage["central_supplement_documents"]["text_status"] == {"extracted": 1}
+    # The mirror's Imaginary Fees Act, PRS's Imaginary Levy Act and the Constitution.
+    assert coverage["central_supplement"]["works"] == 3
+    assert coverage["central_supplement_documents"]["text_status"] == {"extracted": 3}
     assert coverage["central_supplement_sections"]["segmented_share"] == 1.0
 
 

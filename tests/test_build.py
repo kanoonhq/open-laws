@@ -14,6 +14,7 @@ from conftest import (
     ARCHIVE,
     BUILD,
     FIXED_TIMESTAMP,
+    GAZETTE_DIRS,
     MIRROR_DIR,
     BuildOutput,
     build_fixtures,
@@ -78,7 +79,7 @@ def test_archive_nests_sections_and_footnotes_per_act(built: BuildOutput) -> Non
 
 def test_manifest_reports_v030_totals_and_timestamp(built: BuildOutput) -> None:
     manifest = built.manifest()
-    assert manifest["version"] == "v0.6.0"
+    assert manifest["version"] == "v0.7.0"
     assert manifest["export_timestamp"] == FIXED_TIMESTAMP
     assert (manifest["total_acts"], manifest["total_sections"]) == (5, 15)
     assert (manifest["total_footnotes"], manifest["total_mappings"]) == (22, 2)
@@ -94,7 +95,8 @@ def build_without_timestamp(tmp_path: Path, env: dict[str, str],
     clean = {k: v for k, v in os.environ.items() if k != "SOURCE_DATE_EPOCH"}
     return subprocess.run(
         [sys.executable, str(BUILD), "--input-dir", str(input_dir), "--output-dir",
-         str(tmp_path / "out"), "--mirror-dir", str(MIRROR_DIR)], env={**clean, **env}, capture_output=True, text=True, check=False)
+         str(tmp_path / "out"), "--mirror-dir", str(MIRROR_DIR),
+         *(arg for d in GAZETTE_DIRS for arg in ("--gazette-dir", str(d)))], env={**clean, **env}, capture_output=True, text=True, check=False)
 
 
 def test_default_timestamp_is_the_input_manifests_export_timestamp(tmp_path: Path) -> None:

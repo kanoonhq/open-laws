@@ -1,12 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "CentralSupplementAct",
-  "description": "One Central work (v0.5.0) the India Code mirror lists but the v0.1.1 corpus (indian_central_acts) lacks: the Central mirror records sharing a doc_type, Act Year and Act Number, with its fields from its lowest-numbered DSpace item. Its text is machine-extracted (indian_central_act_supplement_sections)",
+  "description": "One Central work (v0.5.0) the India Code mirror lists but the v0.1.1 corpus (indian_central_acts) lacks: the Central mirror records sharing a doc_type, Act Year and Act Number, with its fields from its lowest-numbered DSpace item. Its text is machine-extracted (indian_central_act_supplement_sections) From v0.7.0 also Central Acts from Gazette of India copies hosted by PRS (after mid-2024) and the Constitution of India (source).",
   "type": "object",
   "required": [
     "work_id",
     "act_id",
     "jurisdiction",
+    "source",
     "doc_type",
     "act_year",
     "act_number",
@@ -41,17 +42,29 @@
   "properties": {
     "work_id": {
       "type": "string",
-      "pattern": "^in-central/(act|ordinance|regulation|rule)/[0-9]+/(0|[1-9][0-9]*)[a-z]?$",
-      "description": "in-central/{doc_type}/{year}/{number}, lower-case, not zero-padded (PLAN §2.1)"
+      "pattern": "^in-central/(act|ordinance|regulation|rule|constitution)/[0-9]+/(0|[1-9][0-9]*)[a-z]?$",
+      "description": "in-central/{doc_type}/{year}/{number}, lower-case, not zero-padded (PLAN §2.1); the Constitution is in-central/constitution/1950/1"
     },
     "act_id": {
-      "type": "string",
+      "type": [
+        "string",
+        "null"
+      ],
       "pattern": "^A[0-9]{4}-[0-9]+$",
-      "description": "Legacy A{year}-{number} form; never an indian_central_acts.act_id (the supplement holds only Acts the corpus lacks)"
+      "description": "Legacy A{year}-{number} form; never an indian_central_acts.act_id (the supplement holds only Acts the corpus lacks); null for the Constitution"
     },
     "jurisdiction": {
       "const": "IN-CENTRAL",
       "description": "Always IN-CENTRAL"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "india_code_mirror",
+        "prs",
+        "constitution"
+      ],
+      "description": "Where the work comes from: the India Code mirror (v0.5.0); a Gazette of India copy hosted by PRS Legislative Research (v0.7.0: Central Acts after mid-2024); or the Ministry of Law and Justice's Constitution of India PDF (v0.7.0)"
     },
     "doc_type": {
       "type": "string",
@@ -59,9 +72,10 @@
         "act",
         "ordinance",
         "regulation",
-        "rule"
+        "rule",
+        "constitution"
       ],
-      "description": "From the last of Act/Adhiniyam, Ordinance/Adhyadesh, Regulation/Viniyam or Rule(s) in the title; act when none. Part of the work key: India Code numbers each kind in its own series"
+      "description": "constitution for the Constitution of India; otherwise from the last of Act/Adhiniyam, Ordinance/Adhyadesh, Regulation/Viniyam or Rule(s) in the title; act when none. Part of the work key: India Code numbers each kind in its own series"
     },
     "act_year": {
       "type": "integer",
@@ -129,15 +143,15 @@
     },
     "source_url": {
       "type": "string",
-      "pattern": "^https://www\\.indiacode\\.nic\\.in/",
-      "description": "India Code handle of its lowest DSpace item; for a work without a PDF, the India Code page its record was listed on"
+      "pattern": "^https://",
+      "description": "Where the work was found: the India Code handle of its lowest DSpace item (india_code_mirror; for a work without a PDF, the India Code page its record was listed on), the PRS Acts listing (prs), or the pinned Hugging Face revision holding the Constitution PDF (constitution)"
     },
     "pdf_url": {
       "type": [
         "string",
         "null"
       ],
-      "description": "India Code bitstream URL of that item's PDF"
+      "description": "The PDF: India Code bitstream URL (india_code_mirror), PRS file URL (prs), or the pinned Hugging Face file (constitution)"
     },
     "mirror_url": {
       "type": [
@@ -145,7 +159,7 @@
         "null"
       ],
       "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$",
-      "description": "The PDF in the archive.org mirror (retrieval path)"
+      "description": "The PDF in the archive.org mirror (retrieval path); null for a work from outside the mirror"
     },
     "source_sha256": {
       "type": [

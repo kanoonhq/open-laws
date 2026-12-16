@@ -12,12 +12,12 @@
   "additionalProperties": false,
   "properties": {
     "document_id": {
-      "type": "string", "pattern": "^in-([a-z]{2}|central)/(act|ordinance|regulation|rule)/[0-9]+/[0-9]+[a-z]?/doc/[0-9]+(-[0-9]+)?$",
-      "description": "{work_id}/doc/{dspace_item}; -2, -3, ... for further PDFs of the same item, in sha256 order"
+      "type": "string", "pattern": "^in-([a-z]{2}|central)/(act|ordinance|regulation|rule|constitution)/[0-9]+/[0-9]+[a-z]?/doc/[0-9]+(-[0-9]+)?$",
+      "description": "{work_id}/doc/{dspace_item}; -2, -3, ... for further PDFs of the same item, in sha256 order; doc/1 for a supplement document from outside the mirror (v0.7.0)"
     },
     "work_id": {"type": "string", "description": "indian_state_acts.work_id (indian_central_acts_supplement.work_id for a supplement document)"},
     "jurisdiction": {"type": "string", "pattern": "^IN-([A-Z]{2}|HIST-[A-Z]+|CENTRAL)$", "description": "The work's jurisdiction"},
-    "dspace_item": {"type": "integer", "description": "India Code DSpace item, from the pdf_url bitstream path (not the source_url, which may name a collection)"},
+    "dspace_item": {"type": ["integer", "null"], "description": "India Code DSpace item, from the pdf_url bitstream path (not the source_url, which may name a collection); null for a supplement document from outside the mirror (PRS, the Constitution)"},
     "title": {"type": "string", "description": "metadata.Short Title of the document's first record (e.g. a (SINGLE DOCUMENT) consolidation)"},
     "record_count": {"type": "integer", "minimum": 1, "description": "Mirror records collapsed into this document (the same item listed in several batches)"},
     "pages": {"type": ["integer", "null"], "description": "Page count from the text record"},
@@ -43,9 +43,9 @@
     },
     "section_count": {"type": "integer", "minimum": 0, "description": "The document's section rows in indian_state_act_sections (0 unless segmented)"},
     "text_chars": {"type": ["integer", "null"], "minimum": 0, "description": "Length of the whitespace-normalised text that the document's indian_state_act_sections rows tile (their full_text lengths sum to it, less at most one space per cut); null unless text_status is extracted"},
-    "source_url": {"type": "string", "pattern": "^https://www\\.indiacode\\.nic\\.in/handle/123456789/[0-9]+$", "description": "India Code handle of the DSpace item"},
-    "pdf_url": {"type": "string", "description": "India Code bitstream URL of the PDF"},
-    "mirror_url": {"type": "string", "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path)"},
+    "source_url": {"type": "string", "pattern": "^https://", "description": "India Code handle of the DSpace item (always, for State documents); for a supplement document from outside the mirror, the page it was found on"},
+    "pdf_url": {"type": "string", "description": "India Code bitstream URL of the PDF; its PRS or Hugging Face URL for a supplement document from outside the mirror"},
+    "mirror_url": {"type": ["string", "null"], "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path); null only for a supplement document from outside the mirror"},
     "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the PDF"}
   }
 }

@@ -196,6 +196,21 @@ def test_requests_to_a_host_are_spaced_by_interval_plus_jitter(server: FixtureSe
     assert rng.ranges == [(0.2, 0.5), (0.2, 0.5)]
 
 
+def test_a_robots_crawl_delay_longer_than_the_interval_paces_requests(
+        server: FixtureServer, tmp_path: Path) -> None:
+    server.script["/robots.txt"] = ok(b"User-agent: *\nCrawl-delay: 10\n", "text/plain")
+    for name in ("a", "b"):
+        server.script[f"/{name}"] = ok(name.encode())
+    clock = FakeClock()
+    client = make_client(tmp_path, clock, StubRng(0.3, 0.45))
+
+    client.get(server.base + "/a")
+    client.get(server.base + "/b")
+
+    # 10s Crawl-delay replaces the 500ms interval: 10s + 300ms, then 10s + 450ms.
+    assert clock.sleeps == [10.3, 10.45]
+
+
 def test_no_wait_once_the_interval_has_already_passed(server: FixtureServer, tmp_path: Path) -> None:
     server.script["/a"] = ok(b"a")
     clock = FakeClock()

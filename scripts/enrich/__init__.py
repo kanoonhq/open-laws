@@ -43,12 +43,19 @@ BUILD_INFO = "build_info"
 # every text record texts/{sha256}.json in sha256 order. Build inputs, not outputs.
 MIRROR_RECORDS = "mirror_records"
 MIRROR_TEXTS = "mirror_texts"
+# Central Acts and the Constitution from outside the mirror (v0.7.0), read from
+# --gazette-dir: tables[GAZETTE_RECORDS] is every ok line of each dir's
+# acts.jsonl (source, year, title, pdf_url, listing_url, sha256, ...) in
+# sha256 order; their text records join tables[MIRROR_TEXTS].
+GAZETTE_RECORDS = "gazette_records"
 # The first dataset version with the State Act and subordinate tables (spec #20).
 V040 = (0, 4, 0)
 # The first with the Central supplement: mirror Central Acts the v0.1.1 corpus lacks.
 V050 = (0, 5, 0)
 # The first with the text of the subordinate legislation PDFs.
 V060 = (0, 6, 0)
+# The first with Central Acts after mid-2024 (PRS) and the Constitution.
+V070 = (0, 7, 0)
 
 
 @dataclass(frozen=True)

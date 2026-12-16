@@ -15,20 +15,33 @@ the State Act ones are, so their text is machine-extracted too.
   corpus therefore never hold the same Act.
 - act_id is the legacy A{year}-{number} form, for joins with Central data
   keyed by it; ministry and department are the mirror's.
+- v0.7.0: Central works from outside the mirror (tables[GAZETTE_RECORDS]: the
+  Gazette of India copies PRS hosts, and the Constitution) join the supplement
+  the same way, as one-document works (doc/1) with source prs or constitution
+  (india_code_mirror otherwise). An Act's number, assent date and short title
+  are read from its gazette text ("No. 12 of 2025", "received the assent of the
+  President on the 4th April, 2025", "This Act may be called the ..."); where
+  the text is too garbled, curated/gazette_act_numbers.csv gives the number,
+  and a gazette Act with neither fails the build. A gazette Act is left out
+  when the corpus or the mirror already has it (same doc_type, year and number).
+  The Constitution is in-central/constitution/1950/1, with no act_id.
 """
 
 from __future__ import annotations
 
+import csv
 import re
 from collections.abc import Mapping
+from pathlib import Path
 
 import pyarrow as pa
 from crawlers.mirror import is_state
 
 from table_files import ACTS
 
-from enrich import MIRROR_RECORDS, V050, Coverage, DerivedTable, Row, Rows, counts
+from enrich import CURATED_DIR, GAZETTE_RECORDS, MIRROR_RECORDS, MIRROR_TEXTS, V050, Coverage, DerivedTable, Row, Rows, counts
 from enrich.acts import act_id_for
+from enrich.dates import MONTHS, iso_date
 from enrich.state_acts import INT32, PROVENANCE, STRING, doc_type, grouped_works, work_rows
 
 FILE = "indian_central_acts_supplement.parquet"
@@ -36,9 +49,28 @@ FILE = "indian_central_acts_supplement.parquet"
 DOCUMENTS_FILE = "indian_central_act_supplement_documents.parquet"
 CENTRAL = "IN-CENTRAL"
 ACT_NUMBER = re.compile(r"(\d+)\s+OF\s+(\d{4})", re.IGNORECASE)
+MIRROR_SOURCE = "india_code_mirror"
+GAZETTE_NUMBERS_CSV = "gazette_act_numbers.csv"
+# The Act's number in the gazette header (before "BE it enacted"): "(NO. 12 OF 2023)",
+# or "No. 12 of 2025", which the "AS PASSED BY THE HOUSES" overlay of a Bill
+# copy can garble into "No. 12Hof 2025". Never "Bill No. 9-F of 2025" (an -F
+# suffix), the gazette's issue number "No. 12]", or "Act No. 5 of 1999".
+GAZETTE_NUMBERS = [
+    re.compile(r"\(\s*NO\.\s*(\d+)\s+OF\s+(\d{4})\s*\)", re.IGNORECASE),
+    re.compile(r"(?<!Act )(?<!Bill )\bNo\.\s*(\d+)\s*H?\s*of\s*(\d{4})", re.IGNORECASE),
+]
+HEADER_END = re.compile(r"BE\s+it\s+enacted", re.IGNORECASE)
+MONTH = r"(January|February|March|April|May|June|July|August|September|October|November|December)"
+# The assent date; the Bill number may be overprinted between "on the" and the date.
+ASSENT = [re.compile(rf"assent\s+of.{{0,80}}?(\d{{1,2}})(?:st|nd|rd|th)\s+{MONTH},?\s+(\d{{4}})", re.IGNORECASE),
+          re.compile(rf"\[\s*(\d{{1,2}})(?:st|nd|rd|th)?\s+{MONTH},?\s+(\d{{4}})\.?\s*\]", re.IGNORECASE)]
+SHORT_TITLE = re.compile(r"This\s+Act\s+may\s+be\s+called\s+the\s+(.{5,200}?,\s*\d{4})", re.IGNORECASE | re.DOTALL)
+# The Constitution: adopted 26 November 1949, in force 26 January 1950.
+CONSTITUTION = {"Act Year": "1950", "Act Number": "1", "Enactment Date": "1949-11-26",
+                "Enforcement Date": "1950-01-26"}
 
 SCHEMA = pa.schema([
-    ("work_id", STRING), ("act_id", STRING), ("jurisdiction", STRING), ("doc_type", STRING),
+    ("work_id", STRING), ("act_id", STRING), ("jurisdiction", STRING), ("source", STRING), ("doc_type", STRING),
     ("act_year", INT32), ("act_number", STRING), ("title", STRING), ("long_title", STRING),
     ("ministry", STRING), ("department", STRING), ("enactment_date", STRING), ("enforcement_date", STRING),
     ("document_count", INT32), ("text_status", STRING), ("section_count", INT32), *PROVENANCE,
@@ -56,8 +88,47 @@ def central_index(acts: Rows) -> dict[str, str]:
     return index
 
 
+def read_gazette_numbers(curated_dir: Path = CURATED_DIR) -> dict[str, tuple[str, str]]:
+    """sha256 -> (act_year, act_number) from curated/gazette_act_numbers.csv."""
+    path = curated_dir / GAZETTE_NUMBERS_CSV
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8", newline="") as f:
+        return {r["sha256"]: (r["act_year"], r["act_number"]) for r in csv.DictReader(f)}
+
+
+def gazette_metadata(line: Row, text: str, curated: Mapping[str, tuple[str, str]]) -> Row:
+    """The mirror-style metadata of a gazette Act (or the Constitution) from its text."""
+    if line.get("doc_type") == "constitution":
+        return {"Short Title": line["title"], "Doc Type": "constitution", "Source": line["source"], **CONSTITUTION}
+    flat = " ".join(text.split())
+    header = flat[:end.start()] if (end := HEADER_END.search(flat)) else flat[:4000]
+    found = next((m for pattern in GAZETTE_NUMBERS if (m := pattern.search(header))), None)
+    if line["sha256"] in curated:
+        year, number = curated[line["sha256"]]
+    elif found:
+        number, year = found[1], found[2]
+    else:
+        raise ValueError(f"gazette Act {line['title']} ({line['sha256']}): no Act number in its text; "
+                         f"add it to curated/{GAZETTE_NUMBERS_CSV}")
+    assent = next((m for pattern in ASSENT if (m := pattern.search(header))), None)
+    enacted = iso_date(assent[3], MONTHS[assent[2].lower()], assent[1]) if assent else None
+    title = SHORT_TITLE.search(flat)
+    return {"Short Title": f"The {title[1]}" if title else line["title"], "Act Year": year,
+            "Act Number": str(int(number)), "Enactment Date": enacted, "Doc Type": "act",
+            "Source": line["source"]}
+
+
+def gazette_record(line: Row, metadata: Row) -> Row:
+    """A gazette line as a mirror-shaped record (see enrich/state_acts.py)."""
+    return {"id": f"{line['source']}:{line['sha256'][:16]}", "source": line["source"], "metadata": metadata,
+            "gcs_link": f"pdfs/{line['sha256']}.pdf", "pdf_url": line["pdf_url"],
+            "source_url": line["listing_url"], "other_links": []}
+
+
 def central_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
-    """(work_id, IN-CENTRAL, records) per Central work missing from the corpus."""
+    """(work_id, IN-CENTRAL, records) per Central work missing from the corpus:
+    the mirror's, then the gazette ones neither the corpus nor the mirror has."""
     index = central_index(tables[ACTS])
     groups: dict[tuple[str, str, str, str], Rows] = {}
     for r in tables[MIRROR_RECORDS]:
@@ -67,13 +138,22 @@ def central_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
         if act_id_for(m["Act Year"], m["Act Number"]) in index:
             continue
         groups.setdefault((CENTRAL, doc_type(m["Short Title"]), m["Act Year"], m["Act Number"]), []).append(r)
-    return grouped_works(groups)
+    texts = {t["sha256"]: t.get("text") or "" for t in tables[MIRROR_TEXTS]}
+    curated = read_gazette_numbers()
+    gazette: dict[tuple[str, str, str, str], Rows] = {}
+    for line in tables.get(GAZETTE_RECORDS, []):
+        m = gazette_metadata(line, texts.get(line["sha256"], ""), curated)
+        key = (CENTRAL, m["Doc Type"], m["Act Year"], m["Act Number"])
+        if key in groups or (m["Doc Type"] == "act" and act_id_for(m["Act Year"], m["Act Number"]) in index):
+            continue
+        gazette.setdefault(key, []).append(gazette_record(line, m))
+    return grouped_works({**groups, **gazette})
 
 
 def build(tables: Mapping[str, Rows]) -> Rows:
     def fields(code: str, m: Row, enacted: str | None) -> Row:
-        return {"act_id": act_id_for(m["Act Year"], m["Act Number"]), "jurisdiction": code,
-                "ministry": m.get("Ministry")}
+        return {"act_id": None if m.get("Doc Type") == "constitution" else act_id_for(m["Act Year"], m["Act Number"]),
+                "jurisdiction": code, "source": m.get("Source", MIRROR_SOURCE), "ministry": m.get("Ministry")}
     return work_rows(central_works(tables), tables[DOCUMENTS_FILE], fields)
 
 
@@ -81,6 +161,7 @@ def coverage(rows: Rows) -> Coverage:
     return {"central_supplement": {
         "works": len(rows),
         "works_without_documents": sum(w["document_count"] == 0 for w in rows),
+        "source": counts(w["source"] for w in rows),
         "text_status": counts(w["text_status"] for w in rows),
         "by_decade": counts(f"{w['act_year'] // 10 * 10}s" for w in rows),
     }}

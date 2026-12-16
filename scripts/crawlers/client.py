@@ -3,7 +3,8 @@ portal:
 - a content-addressed cache keyed by the SHA-256 of the normalised request, so
   an interrupted crawl resumes with zero repeat requests;
 - at most 2 concurrent requests per host;
-- at least 500ms between request starts per host, plus 200-500ms jitter;
+- at least 500ms between request starts per host, or the robots.txt
+  Crawl-delay for this User-Agent when longer, plus 200-500ms jitter;
 - robots.txt honoured (fetched once per host, through the same policy);
 - 429/503/504 and connection failures back off 10s -> 30s -> 60s, with a fresh
   session before each retry;
@@ -95,6 +96,7 @@ class HostState:
     robots: threading.Lock = field(default_factory=threading.Lock)
     last_start: float | None = None
     parser: RobotFileParser | None = None
+    crawl_delay: float = 0.0  # robots.txt Crawl-delay for our User-Agent, once read
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -220,14 +222,16 @@ class PoliteClient:
                     parser.allow_all = True
                 else:
                     parser.parse(response.body.decode("utf-8", errors="replace").splitlines())
+                    host.crawl_delay = float(parser.crawl_delay(self.user_agent) or 0)
                 host.parser = parser
             return host.parser
 
     def _pace(self, host: HostState) -> None:
-        """Wait until min_interval plus jitter has passed since the host's last start."""
+        """Wait until min_interval (or the host's longer Crawl-delay) plus jitter
+        has passed since the host's last start."""
         with host.pace:
             if host.last_start is not None:
-                gap = self.min_interval + self.rng.uniform(*self.jitter)
+                gap = max(self.min_interval, host.crawl_delay) + self.rng.uniform(*self.jitter)
                 if (wait := host.last_start + gap - self.clock.monotonic()) > 0:
                     self.clock.sleep(wait)
             host.last_start = self.clock.monotonic()

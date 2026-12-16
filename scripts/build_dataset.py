@@ -13,6 +13,8 @@ Usage:
   python scripts/extract_inputs.py          # -> .cache/inputs/v0.1.1/
   python scripts/crawlers/mirror.py --select state   # -> .cache/mirror/meta + PDFs
   python scripts/extract_mirror_texts.py             # -> .cache/mirror/texts/
+  python scripts/crawlers/prs.py                     # -> .cache/prs (Central Acts after mid-2024)
+  python scripts/crawlers/constitution.py            # -> .cache/constitution
   python scripts/build_dataset.py --input-dir .cache/inputs/v0.1.1 \\
       --output-dir data [--mirror-dir .cache/mirror] [--timestamp 2026-01-01T00:00:00+00:00]
 
@@ -36,7 +38,7 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 from crawlers.mirror import META_FILES, is_state
-from enrich import BUILD_INFO, MIRROR_RECORDS, MIRROR_TEXTS, Coverage, Rows
+from enrich import BUILD_INFO, GAZETTE_RECORDS, MIRROR_RECORDS, MIRROR_TEXTS, Coverage, Rows
 from enrich import acts as acts_stage
 from enrich import footnotes as footnotes_stage
 from enrich import mappings as mappings_stage
@@ -109,6 +111,22 @@ def read_mirror(mirror_dir: Path) -> dict[str, Rows]:
     return {MIRROR_RECORDS: records, MIRROR_TEXTS: texts}
 
 
+DEFAULT_GAZETTE_DIRS = [ROOT / ".cache" / "prs", ROOT / ".cache" / "constitution"]
+
+def read_gazette(gazette_dirs: list[Path]) -> dict[str, Rows]:
+    """The ok lines of each dir's acts.jsonl and its text records
+    (texts/{sha256}.json), each in sha256 order. Missing inputs fail the build."""
+    if missing := [str(p) for d in gazette_dirs for p in (d / "acts.jsonl", d / "texts") if not p.exists()]:
+        raise SystemExit(f"Missing gazette inputs {missing}: fetch them with scripts/crawlers/prs.py "
+                         "and scripts/crawlers/constitution.py")
+    lines = [json.loads(line) for d in gazette_dirs
+             for line in (d / "acts.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    records = sorted((r for r in lines if r.get("ok")), key=lambda r: (r["sha256"], r["pdf_url"]))
+    texts = [json.loads(path.read_text(encoding="utf-8"))
+             for d in gazette_dirs for path in sorted((d / "texts").glob("*.json"))]
+    return {GAZETTE_RECORDS: records, "gazette_texts": texts}
+
+
 def mirror_census(records: Rows) -> dict[str, int]:
     """Counts of the mirror's metadata records, including those no table keeps:
     listing stubs (no metadata) and records that are not State Acts."""
@@ -125,7 +143,9 @@ def run_stages(inputs: dict[str, Rows], timestamp: str) -> tuple[dict[str, Rows]
     mappings, map_cov = mappings_stage.enrich(inputs[MAPPINGS])
     tables = {ACTS: acts, SECTIONS: inputs[SECTIONS], FOOTNOTES: footnotes, MAPPINGS: mappings,
               BUILD_INFO: [{"export_timestamp": timestamp, "version": VERSION}],
-              MIRROR_RECORDS: inputs[MIRROR_RECORDS], MIRROR_TEXTS: inputs[MIRROR_TEXTS]}
+              MIRROR_RECORDS: inputs[MIRROR_RECORDS], GAZETTE_RECORDS: inputs[GAZETTE_RECORDS],
+              MIRROR_TEXTS: sorted({t["sha256"]: t for t in [*inputs[MIRROR_TEXTS], *inputs["gazette_texts"]]}.values(),
+                                   key=lambda t: t["sha256"])}
     stage_coverages = [acts_cov, fn_cov, map_cov]
     for derived in DERIVED_TABLES:  # in registry order: each sees the ones before it
         tables[derived.file] = derived.build(tables)
@@ -212,11 +232,12 @@ def build_manifest(tables: dict[str, Rows], coverage: Coverage, output_dir: Path
 
 
 def build(input_dir: Path, output_dir: Path, timestamp: str, mirror_dir: Path,
-          max_file_bytes: int = MAX_FILE_BYTES) -> dict[str, Any]:
+          max_file_bytes: int = MAX_FILE_BYTES, gazette_dirs: list[Path] | None = None) -> dict[str, Any]:
     """Build every output file into output_dir; returns the manifest."""
     if input_dir.resolve() == output_dir.resolve():
         raise ValueError("--output-dir must differ from --input-dir (inputs are frozen)")
-    tables, coverage = run_stages({**read_inputs(input_dir), **read_mirror(mirror_dir)}, timestamp)
+    gazette = read_gazette(gazette_dirs if gazette_dirs is not None else DEFAULT_GAZETTE_DIRS)
+    tables, coverage = run_stages({**read_inputs(input_dir), **read_mirror(mirror_dir), **gazette}, timestamp)
     output_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, int] = {}
     for name in OUTPUT_SCHEMAS:
@@ -247,13 +268,17 @@ def main() -> int:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--mirror-dir", type=Path, default=ROOT / ".cache" / "mirror",
                         help="India Code mirror: meta/*.jsonl and texts/{sha256}.json (required)")
+    parser.add_argument("--gazette-dir", type=Path, action="append", dest="gazette_dirs",
+                        help="acts.jsonl + texts/ of Central Acts from outside the mirror (repeatable; "
+                             "default .cache/prs and .cache/constitution)")
     parser.add_argument("--timestamp", help="ISO 8601 export_timestamp (fixes the output bytes)")
     parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES,
                         help="partition a partitionable table whose file exceeds this size (default 50 MB)")
     args = parser.parse_args()
     timestamp = args.timestamp or default_timestamp(args.input_dir)
     datetime.fromisoformat(timestamp)  # reject a malformed --timestamp early
-    manifest = build(args.input_dir, args.output_dir, timestamp, args.mirror_dir, args.max_file_bytes)
+    manifest = build(args.input_dir, args.output_dir, timestamp, args.mirror_dir, args.max_file_bytes,
+                     args.gazette_dirs)
     print(f"✅ Built {VERSION} into {args.output_dir}: {manifest['total_acts']:,} Acts, "
           f"{manifest['total_sections']:,} sections, {manifest['total_footnotes']:,} footnotes, "
           f"{manifest['total_mappings']:,} mappings")
