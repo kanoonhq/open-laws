@@ -54,12 +54,24 @@ MIRROR_SOURCE = "india_code_mirror"
 GAZETTE_NUMBERS_CSV = "gazette_act_numbers.csv"
 # The Act's number in the gazette header (before "BE it enacted"): "(NO. 12 OF 2023)",
 # or "No. 12 of 2025", which the "AS PASSED BY THE HOUSES" overlay of a Bill
-# copy can garble into "No. 12Hof 2025". Never "Bill No. 9-F of 2025" (an -F
-# suffix), the gazette's issue number "No. 12]", or "Act No. 5 of 1999".
+# copy can garble into "No. 12Hof 2025"; older headers print "[Act No. 17 of
+# 2010]" or "ACT NO. 33 OF 2002", and OCR reads "of" as "or" and "No." as
+# "NO .". Never "Bill No. 9-F of 2025" (an -F suffix) or the gazette's issue
+# number "No. 12]".
 GAZETTE_NUMBERS = [
-    re.compile(r"\(\s*NO\.\s*(\d+)\s+OF\s+(\d{4})\s*\)", re.IGNORECASE),
-    re.compile(r"(?<!Act )(?<!Bill )\bNo\.\s*(\d+)\s*H?\s*of\s*(\d{4})", re.IGNORECASE),
+    re.compile(r"\(\s*NO\s?\.\s*(\d+)\s+O[FR]\s+(\d{4})\s*\)", re.IGNORECASE),
+    re.compile(r"(?<!Bill )\bNo\s?\.\s*(\d+)\s*H?\s*o[fr]\s*(\d{4})", re.IGNORECASE),
 ]
+# PRS's list of Acts also holds Ordinances (and Ordinances titled as Bills) and
+# Constitution amendment Acts. An Ordinance is temporary law, numbered apart
+# from Acts, and one that lasted was re-enacted as an Act; a Constitution
+# amendment Act has no Act number and its text is in the Constitution. Neither
+# is a supplement work.
+ORDINANCE = re.compile(r"Promulgated\s+by\s+the\s+President\s+in\s+the\s+\S+\s+Year", re.IGNORECASE)
+ORDINANCE_TITLE = re.compile(r"\bOrdin", re.IGNORECASE)
+CONSTITUTION_AMENDMENT = re.compile(
+    r"\bConstitution\s*\((?:\d+(?:st|nd|rd|th)?|[A-Za-z-]+(?:\s+(?:and\s+)?[A-Za-z-]+)*)\s+Amendment\)\s*Act",
+    re.IGNORECASE)
 HEADER_END = re.compile(r"BE\s+it\s+enacted", re.IGNORECASE)
 MONTH = r"(January|February|March|April|May|June|July|August|September|October|November|December)"
 # The assent date; the Bill number may be overprinted between "on the" and the date.
@@ -100,6 +112,17 @@ def read_gazette_numbers(curated_dir: Path = CURATED_DIR) -> dict[str, tuple[str
             for r in csv.DictReader(lines)}
 
 
+def gazette_kind(line: Row, text: str) -> str:
+    """act, ordinance or constitution_amendment: what a PRS-listed PDF is."""
+    if line.get("doc_type") == "constitution":
+        return "act"
+    if ORDINANCE_TITLE.search(line["title"]) or ORDINANCE.search(" ".join(text[:20000].split())):
+        return "ordinance"
+    if CONSTITUTION_AMENDMENT.search(line["title"]):
+        return "constitution_amendment"
+    return "act"
+
+
 def gazette_metadata(line: Row, text: str, curated: Mapping[str, tuple[str, str] | None]) -> Row | None:
     """The mirror-style metadata of a gazette Act (or the Constitution) from its
     text; None for a PDF the curated file excludes."""
@@ -119,9 +142,13 @@ def gazette_metadata(line: Row, text: str, curated: Mapping[str, tuple[str, str]
                          f"add it to curated/{GAZETTE_NUMBERS_CSV}")
     assent = next((m for pattern in ASSENT if (m := pattern.search(header))), None)
     enacted = iso_date(assent[3], MONTHS[assent[2].lower()], assent[1]) if assent else None
+    if enacted and enacted[:4] != year:  # an Act is numbered in the year of its assent: a misread date
+        enacted = None
     title = SHORT_TITLE.search(flat)
     # A poor OCR layer can garble the title ("Wild Life (Protection, Amendment"): then PRS's listing title.
-    short = f"The {title[1]}" if title and title[1].count("(") == title[1].count(")") else line["title"]
+    # A margin note can interleave too ("Act, Short title. 2013").
+    garbled = not title or title[1].count("(") != title[1].count(")") or re.search(r"short\s+title", title[1], re.I)
+    short = line["title"] if garbled else f"The {title[1]}"
     return {"Short Title": short, "Act Year": year,
             "Act Number": str(int(number)), "Enactment Date": enacted, "Doc Type": "act",
             "Source": line["source"]}
@@ -153,14 +180,16 @@ def central_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
     texts = {t["sha256"]: t.get("text") or "" for t in tables[MIRROR_TEXTS]}
     curated = read_gazette_numbers()
     gazette: dict[tuple[str, str, str, str], Rows] = {}
-    for line in tables.get(GAZETTE_RECORDS, []):
-        m = gazette_metadata(line, texts.get(line["sha256"], ""), curated)
-        if m is None:
+    for line in tables.get(GAZETTE_RECORDS, []):  # in SHA-256 order
+        text = texts.get(line["sha256"], "")
+        if gazette_kind(line, text) != "act" or (m := gazette_metadata(line, text, curated)) is None:
             continue
         key = (CENTRAL, m["Doc Type"], m["Act Year"], m["Act Number"])
         if same_work(key) in mirror or (m["Doc Type"] == "act" and act_id_for(m["Act Year"], m["Act Number"]) in index):
             continue
-        gazette.setdefault(key, []).append(gazette_record(line, m))
+        if any(same_work(k) == same_work(key) for k in gazette):
+            continue  # PRS lists some Acts twice (two PDFs): the first by SHA-256 stands for it
+        gazette[key] = [gazette_record(line, m)]
     return grouped_works({**groups, **gazette})
 
 

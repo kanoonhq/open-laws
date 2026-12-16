@@ -105,3 +105,27 @@ def test_a_number_garbled_by_the_bill_overlay_still_parses() -> None:
     m = gazette_metadata({"sha256": "c5" * 32, "title": "The Boilers Act, 2025", "source": "prs"}, text, {})
     assert (m["Act Year"], m["Act Number"], m["Enactment Date"], m["Short Title"]) == (
         "2025", "12", "2025-04-04", "The Boilers Act, 2025")
+
+
+def test_ordinances_and_constitution_amendments_are_not_supplement_acts() -> None:
+    from enrich.central_supplement import gazette_kind
+    act = {"title": "The Imaginary Levy Act, 2025", "source": "prs"}
+    assert gazette_kind(act, "THE IMAGINARY LEVY ACT, 2025 No. 7 of 2025 BE it enacted") == "act"
+    ordinance = ("THE IMAGINARY LEVY ORDINANCE, 2016 No. 3 of 2016 Promulgated by the President in the "
+                 "Sixty-seventh Year of the Republic of India.")
+    assert gazette_kind({"title": "Imaginary Levy (Second) Bill, 2016", "source": "prs"}, ordinance) == "ordinance"
+    assert gazette_kind({"title": "Imaginary Ordinane 2016", "source": "prs"}, "garbled") == "ordinance"
+    for title in ["The Constitution (One Hundred and Sixth Amendment) Act, 2023", "The Constitution (101 Amendment) Act, 2016"]:
+        assert gazette_kind({"title": title, "source": "prs"}, "") == "constitution_amendment"
+    assert gazette_kind({"title": "The Constitution (Scheduled Castes) Order (Amendment) Act, 2023", "source": "prs"},
+                        "") == "act"
+
+
+def test_older_and_ocr_misread_headers_parse_and_a_misread_assent_year_is_dropped() -> None:
+    line = {"sha256": "c6" * 32, "title": "The Imaginary Fees (Amendment) Act, 2010", "source": "prs"}
+    text = ("THE IMAGINARY FEES (AMENDMENT) ACT, 2010 No. 28 or 2010 [24th August, 2019.] An Act to amend. "
+            "BE it enacted by Parliament. 1. (1) This Act may be called the Imaginary Fees (Amendment) Act, 2010.")
+    m = gazette_metadata(line, text, {})
+    assert (m["Act Year"], m["Act Number"], m["Enactment Date"]) == ("2010", "28", None)
+    m = gazette_metadata(line, "THE PLANTATIONS ACT, 2010 [Act No. 17 of 2010] [18th May, 2010] BE it enacted", {})
+    assert (m["Act Year"], m["Act Number"], m["Enactment Date"]) == ("2010", "17", "2010-05-18")

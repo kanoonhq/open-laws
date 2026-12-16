@@ -2,6 +2,21 @@
 
 All notable changes to Open Laws India are recorded here. Versions follow the dataset release tags.
 
+## v0.8.0 (unreleased)
+
+Central amending Acts of 2000–2018, and Hindi OCR.
+
+### Added
+
+- **PRS backfill**: `prs.py --since 1900` fetches PRS's whole list (560 PDFs). The Central supplement gains 220 Acts of 2000–2018 that neither the corpus nor the mirror had (337 `prs` works, 443 in all; 8,742 section rows).
+- **Hindi OCR** (`extract_mirror_texts.py --ocr`): a scan English OCR cannot read gets tesseract's script detection; a Devanagari scan is OCR'd again in `hin+eng` (`ocr.script`, `ocr.lang`). 363 of 502 such scans now have text: rules and notifications PDFs without text fall from 459 to 117, State Act documents from 51 to 30.
+- **`scripts/push_gazette_pdfs.py`**: uploads the `prs` and `constitution` source PDFs, SHA-256 checked, to the Hub as `pdfs/{sha256}.pdf`.
+
+### Changed
+
+- Ordinances (55, some titled as Bills) and Constitution amendment Acts (7) on PRS's list are not supplement works; an Act PRS lists twice is one work (the first PDF by SHA-256).
+- Gazette headers: older forms ("[Act No. 17 of 2010]", "ACT NO. 33 OF 2002") and OCR misreadings ("No. 39 or 2012", "NO . 25") parse; an assent date in a year other than the Act's number year is dropped as a misreading; a short title with a margin note falls back to PRS's title. `curated/gazette_act_numbers.csv` adds the Plantations Labour Act, 1951 (Roman numerals).
+
 ## v0.7.0 (unreleased)
 
 Central Acts after mid-2024 and the Constitution of India. India Code moved to `indiacode.gov.in`, whose robots.txt answers HTTP 500 (the crawl policy reads that as "disallow everything"), and legislative.gov.in still refuses the crawler, so both come from other sources.
