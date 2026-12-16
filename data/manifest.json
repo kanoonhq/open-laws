@@ -9,7 +9,7 @@
     2023
   ],
   "export_timestamp": "2026-01-01T00:00:00+00:00",
-  "version": "v0.5.0",
+  "version": "v0.6.0",
   "coverage": {
     "acts_with_assent_date": 861,
     "footnote_linkage_rate": 0.4784,
@@ -3725,23 +3725,24 @@
       "documents": 9999,
       "records_collapsed": 9899,
       "text_source": {
-        "born_digital": 6296,
-        "none": 343,
-        "ocr_layer": 3360
+        "born_digital": 6274,
+        "none": 152,
+        "ocr_layer": 3360,
+        "tesseract_ocr": 213
       },
       "text_status": {
-        "extracted": 9624,
+        "extracted": 9837,
         "legacy_font": 6,
-        "no_text_layer": 264,
+        "no_text_layer": 51,
         "not_a_pdf": 105
       },
       "language": {
-        "en": 9490,
+        "en": 9703,
         "hi": 15,
         "mixed": 119,
-        "none": 375
+        "none": 162
       },
-      "art_348_translations": 469,
+      "art_348_translations": 470,
       "by_jurisdiction": {
         "IN-AN": {
           "documents": 66,
@@ -3753,24 +3754,23 @@
         "IN-AP": {
           "documents": 323,
           "text_status": {
-            "extracted": 268,
-            "no_text_layer": 54,
+            "extracted": 312,
+            "no_text_layer": 10,
             "not_a_pdf": 1
           }
         },
         "IN-AR": {
           "documents": 148,
           "text_status": {
-            "extracted": 135,
-            "no_text_layer": 12,
+            "extracted": 147,
             "not_a_pdf": 1
           }
         },
         "IN-AS": {
           "documents": 1117,
           "text_status": {
-            "extracted": 1020,
-            "no_text_layer": 86,
+            "extracted": 1101,
+            "no_text_layer": 5,
             "not_a_pdf": 11
           }
         },
@@ -3799,32 +3799,30 @@
         "IN-DH": {
           "documents": 231,
           "text_status": {
-            "extracted": 224,
-            "no_text_layer": 2,
+            "extracted": 225,
+            "no_text_layer": 1,
             "not_a_pdf": 5
           }
         },
         "IN-DL": {
           "documents": 124,
           "text_status": {
-            "extracted": 122,
-            "no_text_layer": 1,
+            "extracted": 123,
             "not_a_pdf": 1
           }
         },
         "IN-GA": {
           "documents": 168,
           "text_status": {
-            "extracted": 163,
-            "no_text_layer": 1,
+            "extracted": 164,
             "not_a_pdf": 4
           }
         },
         "IN-GJ": {
           "documents": 289,
           "text_status": {
-            "extracted": 277,
-            "no_text_layer": 11,
+            "extracted": 286,
+            "no_text_layer": 2,
             "not_a_pdf": 1
           }
         },
@@ -3838,16 +3836,15 @@
         "IN-HR": {
           "documents": 214,
           "text_status": {
-            "extracted": 212,
-            "no_text_layer": 1,
+            "extracted": 213,
             "not_a_pdf": 1
           }
         },
         "IN-JH": {
           "documents": 165,
           "text_status": {
-            "extracted": 161,
-            "no_text_layer": 2,
+            "extracted": 162,
+            "no_text_layer": 1,
             "not_a_pdf": 2
           }
         },
@@ -3868,8 +3865,8 @@
         "IN-KL": {
           "documents": 530,
           "text_status": {
-            "extracted": 513,
-            "no_text_layer": 2,
+            "extracted": 514,
+            "no_text_layer": 1,
             "not_a_pdf": 15
           }
         },
@@ -3896,16 +3893,16 @@
         "IN-MN": {
           "documents": 216,
           "text_status": {
-            "extracted": 168,
-            "no_text_layer": 47,
+            "extracted": 212,
+            "no_text_layer": 3,
             "not_a_pdf": 1
           }
         },
         "IN-MP": {
           "documents": 274,
           "text_status": {
-            "extracted": 237,
-            "no_text_layer": 32,
+            "extracted": 244,
+            "no_text_layer": 25,
             "not_a_pdf": 5
           }
         },
@@ -3919,8 +3916,7 @@
         "IN-NL": {
           "documents": 230,
           "text_status": {
-            "extracted": 228,
-            "no_text_layer": 1,
+            "extracted": 229,
             "not_a_pdf": 1
           }
         },
@@ -3934,9 +3930,8 @@
         "IN-PB": {
           "documents": 285,
           "text_status": {
-            "extracted": 274,
+            "extracted": 280,
             "legacy_font": 1,
-            "no_text_layer": 6,
             "not_a_pdf": 4
           }
         },
@@ -3956,15 +3951,13 @@
         "IN-SK": {
           "documents": 129,
           "text_status": {
-            "extracted": 128,
-            "no_text_layer": 1
+            "extracted": 129
           }
         },
         "IN-TN": {
           "documents": 306,
           "text_status": {
-            "extracted": 303,
-            "no_text_layer": 1,
+            "extracted": 304,
             "not_a_pdf": 2
           }
         },
@@ -3992,8 +3985,8 @@
         "IN-UP": {
           "documents": 301,
           "text_status": {
-            "extracted": 298,
-            "no_text_layer": 3
+            "extracted": 299,
+            "no_text_layer": 2
           }
         },
         "IN-WB": {
@@ -4016,10 +4009,10 @@
         "rule": 69
       },
       "text_status": {
-        "extracted": 8768,
+        "extracted": 8957,
         "legacy_font": 2,
         "no_document": 139,
-        "no_text_layer": 232,
+        "no_text_layer": 43,
         "not_a_pdf": 29
       },
       "enacted_by_predecessor": 2139,
@@ -4034,24 +4027,23 @@
         "IN-AP": {
           "works": 314,
           "text_status": {
-            "extracted": 263,
+            "extracted": 303,
             "no_document": 1,
-            "no_text_layer": 50
+            "no_text_layer": 10
           }
         },
         "IN-AR": {
           "works": 140,
           "text_status": {
-            "extracted": 128,
-            "no_text_layer": 12
+            "extracted": 140
           }
         },
         "IN-AS": {
           "works": 965,
           "text_status": {
-            "extracted": 883,
+            "extracted": 952,
             "no_document": 5,
-            "no_text_layer": 74,
+            "no_text_layer": 5,
             "not_a_pdf": 3
           }
         },
@@ -4078,34 +4070,32 @@
         "IN-DH": {
           "works": 203,
           "text_status": {
-            "extracted": 200,
-            "no_text_layer": 2,
+            "extracted": 201,
+            "no_text_layer": 1,
             "not_a_pdf": 1
           }
         },
         "IN-DL": {
           "works": 123,
           "text_status": {
-            "extracted": 121,
-            "no_text_layer": 1,
+            "extracted": 122,
             "not_a_pdf": 1
           }
         },
         "IN-GA": {
           "works": 164,
           "text_status": {
-            "extracted": 159,
+            "extracted": 160,
             "no_document": 1,
-            "no_text_layer": 1,
             "not_a_pdf": 3
           }
         },
         "IN-GJ": {
           "works": 282,
           "text_status": {
-            "extracted": 270,
+            "extracted": 279,
             "no_document": 1,
-            "no_text_layer": 11
+            "no_text_layer": 2
           }
         },
         "IN-HP": {
@@ -4117,15 +4107,14 @@
         "IN-HR": {
           "works": 198,
           "text_status": {
-            "extracted": 197,
-            "no_text_layer": 1
+            "extracted": 198
           }
         },
         "IN-JH": {
           "works": 159,
           "text_status": {
-            "extracted": 157,
-            "no_text_layer": 2
+            "extracted": 158,
+            "no_text_layer": 1
           }
         },
         "IN-JK": {
@@ -4146,8 +4135,7 @@
         "IN-KL": {
           "works": 382,
           "text_status": {
-            "extracted": 377,
-            "no_text_layer": 1,
+            "extracted": 378,
             "not_a_pdf": 4
           }
         },
@@ -4174,17 +4162,17 @@
         "IN-MN": {
           "works": 206,
           "text_status": {
-            "extracted": 163,
-            "no_text_layer": 42,
+            "extracted": 202,
+            "no_text_layer": 3,
             "not_a_pdf": 1
           }
         },
         "IN-MP": {
           "works": 251,
           "text_status": {
-            "extracted": 219,
+            "extracted": 225,
             "no_document": 5,
-            "no_text_layer": 25,
+            "no_text_layer": 19,
             "not_a_pdf": 2
           }
         },
@@ -4197,8 +4185,7 @@
         "IN-NL": {
           "works": 228,
           "text_status": {
-            "extracted": 227,
-            "no_text_layer": 1
+            "extracted": 228
           }
         },
         "IN-OD": {
@@ -4211,10 +4198,9 @@
         "IN-PB": {
           "works": 248,
           "text_status": {
-            "extracted": 239,
+            "extracted": 244,
             "legacy_font": 1,
             "no_document": 1,
-            "no_text_layer": 5,
             "not_a_pdf": 2
           }
         },
@@ -4235,8 +4221,7 @@
         "IN-SK": {
           "works": 122,
           "text_status": {
-            "extracted": 121,
-            "no_text_layer": 1
+            "extracted": 122
           }
         },
         "IN-TN": {
@@ -4269,9 +4254,9 @@
         "IN-UP": {
           "works": 299,
           "text_status": {
-            "extracted": 282,
+            "extracted": 283,
             "no_document": 14,
-            "no_text_layer": 3
+            "no_text_layer": 2
           }
         },
         "IN-WB": {
@@ -4284,15 +4269,15 @@
       }
     },
     "state_act_sections": {
-      "rows": 244384,
+      "rows": 245350,
       "structural_unit": {
-        "document": 1698,
-        "preamble": 7922,
-        "section": 234764
+        "document": 1813,
+        "preamble": 8020,
+        "section": 235517
       },
-      "documents": 9624,
-      "segmented": 7926,
-      "segmented_share": 0.8236,
+      "documents": 9837,
+      "segmented": 8024,
+      "segmented_share": 0.8157,
       "by_jurisdiction": {
         "IN-AN": {
           "documents": 64,
@@ -4300,19 +4285,19 @@
           "segmented_share": 0.8281
         },
         "IN-AP": {
-          "documents": 268,
-          "segmented": 249,
-          "segmented_share": 0.9291
+          "documents": 312,
+          "segmented": 263,
+          "segmented_share": 0.8429
         },
         "IN-AR": {
-          "documents": 135,
-          "segmented": 97,
-          "segmented_share": 0.7185
+          "documents": 147,
+          "segmented": 108,
+          "segmented_share": 0.7347
         },
         "IN-AS": {
-          "documents": 1020,
-          "segmented": 764,
-          "segmented_share": 0.749
+          "documents": 1101,
+          "segmented": 781,
+          "segmented_share": 0.7094
         },
         "IN-BR": {
           "documents": 270,
@@ -4330,24 +4315,24 @@
           "segmented_share": 0.9199
         },
         "IN-DH": {
-          "documents": 224,
-          "segmented": 171,
-          "segmented_share": 0.7634
+          "documents": 225,
+          "segmented": 172,
+          "segmented_share": 0.7644
         },
         "IN-DL": {
-          "documents": 122,
-          "segmented": 98,
-          "segmented_share": 0.8033
+          "documents": 123,
+          "segmented": 99,
+          "segmented_share": 0.8049
         },
         "IN-GA": {
-          "documents": 163,
-          "segmented": 156,
-          "segmented_share": 0.9571
+          "documents": 164,
+          "segmented": 157,
+          "segmented_share": 0.9573
         },
         "IN-GJ": {
-          "documents": 277,
-          "segmented": 239,
-          "segmented_share": 0.8628
+          "documents": 286,
+          "segmented": 246,
+          "segmented_share": 0.8601
         },
         "IN-HP": {
           "documents": 221,
@@ -4355,14 +4340,14 @@
           "segmented_share": 0.9593
         },
         "IN-HR": {
-          "documents": 212,
-          "segmented": 168,
-          "segmented_share": 0.7925
+          "documents": 213,
+          "segmented": 169,
+          "segmented_share": 0.7934
         },
         "IN-JH": {
-          "documents": 161,
-          "segmented": 120,
-          "segmented_share": 0.7453
+          "documents": 162,
+          "segmented": 121,
+          "segmented_share": 0.7469
         },
         "IN-JK": {
           "documents": 493,
@@ -4375,9 +4360,9 @@
           "segmented_share": 0.8723
         },
         "IN-KL": {
-          "documents": 513,
+          "documents": 514,
           "segmented": 375,
-          "segmented_share": 0.731
+          "segmented_share": 0.7296
         },
         "IN-LA": {
           "documents": 61,
@@ -4395,14 +4380,14 @@
           "segmented_share": 0.7115
         },
         "IN-MN": {
-          "documents": 168,
-          "segmented": 113,
-          "segmented_share": 0.6726
+          "documents": 212,
+          "segmented": 145,
+          "segmented_share": 0.684
         },
         "IN-MP": {
-          "documents": 237,
-          "segmented": 147,
-          "segmented_share": 0.6203
+          "documents": 244,
+          "segmented": 152,
+          "segmented_share": 0.623
         },
         "IN-MZ": {
           "documents": 114,
@@ -4410,9 +4395,9 @@
           "segmented_share": 0.7544
         },
         "IN-NL": {
-          "documents": 228,
+          "documents": 229,
           "segmented": 164,
-          "segmented_share": 0.7193
+          "segmented_share": 0.7162
         },
         "IN-OD": {
           "documents": 335,
@@ -4420,9 +4405,9 @@
           "segmented_share": 0.8418
         },
         "IN-PB": {
-          "documents": 274,
-          "segmented": 232,
-          "segmented_share": 0.8467
+          "documents": 280,
+          "segmented": 237,
+          "segmented_share": 0.8464
         },
         "IN-PY": {
           "documents": 107,
@@ -4435,14 +4420,14 @@
           "segmented_share": 0.878
         },
         "IN-SK": {
-          "documents": 128,
+          "documents": 129,
           "segmented": 77,
-          "segmented_share": 0.6016
+          "segmented_share": 0.5969
         },
         "IN-TN": {
-          "documents": 303,
-          "segmented": 258,
-          "segmented_share": 0.8515
+          "documents": 304,
+          "segmented": 259,
+          "segmented_share": 0.852
         },
         "IN-TR": {
           "documents": 131,
@@ -4460,9 +4445,9 @@
           "segmented_share": 0.7117
         },
         "IN-UP": {
-          "documents": 298,
-          "segmented": 213,
-          "segmented_share": 0.7148
+          "documents": 299,
+          "segmented": 214,
+          "segmented_share": 0.7157
         },
         "IN-WB": {
           "documents": 773,
@@ -4847,6 +4832,64 @@
           }
         }
       }
+    },
+    "subordinate_texts": {
+      "pdfs": 23171,
+      "items_covered": 48865,
+      "text_source": {
+        "born_digital": 15480,
+        "none": 410,
+        "ocr_layer": 7181,
+        "tesseract_ocr": 100
+      },
+      "text_status": {
+        "extracted": 22656,
+        "legacy_font": 54,
+        "no_text_layer": 459,
+        "not_a_pdf": 2
+      },
+      "language": {
+        "en": 18087,
+        "hi": 488,
+        "mixed": 4081,
+        "none": 515
+      },
+      "shared_across_jurisdictions": 45,
+      "by_parent_jurisdiction": {
+        "IN-AN": 95,
+        "IN-AR": 152,
+        "IN-AS": 18,
+        "IN-BR": 590,
+        "IN-CENTRAL": 11528,
+        "IN-CG": 530,
+        "IN-CH": 254,
+        "IN-DH": 47,
+        "IN-DL": 1938,
+        "IN-GA": 97,
+        "IN-GJ": 125,
+        "IN-HP": 26,
+        "IN-HR": 313,
+        "IN-JH": 97,
+        "IN-KA": 464,
+        "IN-KL": 16,
+        "IN-LA": 3,
+        "IN-MH": 388,
+        "IN-MN": 2,
+        "IN-MP": 1160,
+        "IN-MZ": 19,
+        "IN-NL": 2,
+        "IN-OD": 113,
+        "IN-PB": 713,
+        "IN-RJ": 966,
+        "IN-SK": 4,
+        "IN-TN": 332,
+        "IN-TR": 479,
+        "IN-TS": 23,
+        "IN-UK": 2,
+        "IN-UP": 2128,
+        "IN-WB": 636
+      },
+      "text_chars": 409848601
     }
   },
   "mirror": {
@@ -4898,17 +4941,17 @@
     },
     "indian_act_section_versions.parquet": {
       "size_bytes": 8887582,
-      "sha256": "f0843f6042840994f5a2a0a33ed6ab59ac3454cac160c779a589037eb923aff5",
+      "sha256": "ad51c07be6e6125cbbfbc3c28e36d08d959b3edfa74b5f79d016ae28e93d7453",
       "rows": 64172
     },
     "indian_state_act_documents.parquet": {
-      "size_bytes": 1320359,
-      "sha256": "aafae2efdec9e715098dd9df6f77de3951133757d3094e98815af99eeb69a46c",
+      "size_bytes": 1320918,
+      "sha256": "8fd7c869ad1e1d2368f7b8424295b27f89aeb132d25b45e79bf6b068080284a4",
       "rows": 9999
     },
     "indian_state_acts.parquet": {
-      "size_bytes": 1266801,
-      "sha256": "d95938c3d5d79f1f1bfad8b3b924c49f423507dfbbfbc5c2b8a8e78907e782b1",
+      "size_bytes": 1266642,
+      "sha256": "d20d8fdd5b045ed59e81ba3748851a0efcb6f3ccd59df6583199eec7a34e1875",
       "rows": 9170
     },
     "indian_state_act_sections/IN-AN.parquet": {
@@ -4917,19 +4960,19 @@
       "rows": 4028
     },
     "indian_state_act_sections/IN-AP.parquet": {
-      "size_bytes": 1715540,
-      "sha256": "042249069a937a1596b19a327c95f4564a15a705c1cdcb7b5b2d93eea325ebc7",
-      "rows": 7013
+      "size_bytes": 1764284,
+      "sha256": "ad15a71fc39c2650d95758449d2c0ca661342f74f687bc0784c7415a14e7ba23",
+      "rows": 7103
     },
     "indian_state_act_sections/IN-AR.parquet": {
-      "size_bytes": 1354966,
-      "sha256": "6e049e666c7c5423e71d40b88bc9cf718dfc0d3872df53964c7a777cda8f9f57",
-      "rows": 3363
+      "size_bytes": 1395821,
+      "sha256": "d949ba890d869d727df66d46a278872a192bf9bd14667c4cd9602283d759fccd",
+      "rows": 3529
     },
     "indian_state_act_sections/IN-AS.parquet": {
-      "size_bytes": 3234718,
-      "sha256": "e8c548db3c7050c1d8bd1b4322991cd5ba69bd7612cd73c029baba3983ff6189",
-      "rows": 8803
+      "size_bytes": 3313104,
+      "sha256": "77122c3c3c570543680edaf22b3f468b91ef5ed76efbf74bc13b54dd7231e770",
+      "rows": 8955
     },
     "indian_state_act_sections/IN-BR.parquet": {
       "size_bytes": 2028585,
@@ -4947,24 +4990,24 @@
       "rows": 18634
     },
     "indian_state_act_sections/IN-DH.parquet": {
-      "size_bytes": 3514678,
-      "sha256": "2d5ca6ae3a3cb9c3afc59d1cab37b9d0f1715ccc932e9c0ac3de575e3e8b0eec",
-      "rows": 7519
+      "size_bytes": 3522311,
+      "sha256": "c94d5537b82cf5f0cef1a13a1f89079ee53624dd0b566c219b902c251d04a5d1",
+      "rows": 7528
     },
     "indian_state_act_sections/IN-DL.parquet": {
-      "size_bytes": 2308211,
-      "sha256": "987f48319769e60c443b03468ebf61cd0a385dc9c3893ae156ffa3bc6cb8eead",
-      "rows": 4825
+      "size_bytes": 2310313,
+      "sha256": "6686841d57218bf6f7c1022a2b479c7a78f471df365e46ac2fc4cb50bb9362e8",
+      "rows": 4828
     },
     "indian_state_act_sections/IN-GA.parquet": {
-      "size_bytes": 2095133,
-      "sha256": "cfa5916f5e44ede98f53c23ab3b6dc0245010e85f7b6c9ec51e641ab0f90b018",
-      "rows": 6033
+      "size_bytes": 2117894,
+      "sha256": "e9f0f58215eda7bbf174ef82869c4e9606b65cd3c99616ed0cae7ec44dd6562d",
+      "rows": 6058
     },
     "indian_state_act_sections/IN-GJ.parquet": {
-      "size_bytes": 3247081,
-      "sha256": "b82b8c476e3a2ac5592f27912d4c3d2de3bcc85a8f9fcd0c57c3b101f114f398",
-      "rows": 9423
+      "size_bytes": 3305854,
+      "sha256": "df2f96451c5934b003cf22efe3e24a67c74ae2117c8feacaa46be319b546f742",
+      "rows": 9498
     },
     "indian_state_act_sections/IN-HP.parquet": {
       "size_bytes": 1415572,
@@ -4972,14 +5015,14 @@
       "rows": 6035
     },
     "indian_state_act_sections/IN-HR.parquet": {
-      "size_bytes": 2458374,
-      "sha256": "64d779176f059c57f9ae7ca676e4f40a1546e5f4372b8845252c2540e44726ac",
-      "rows": 5253
+      "size_bytes": 2462362,
+      "sha256": "be36dd168d7cfdf8420e26e591047e8a102cc13a77064f1ffff4467eb6aed582",
+      "rows": 5265
     },
     "indian_state_act_sections/IN-JH.parquet": {
-      "size_bytes": 2685038,
-      "sha256": "d4fbf8437c1a0b50d23526aca711ea5f23ac105dc5a610b8c76c9665fc05be02",
-      "rows": 5626
+      "size_bytes": 2687944,
+      "sha256": "85e6dc87e2499fe2ae4e6446099071e39602ac2357daeebb62845cf39cb01ae0",
+      "rows": 5629
     },
     "indian_state_act_sections/IN-JK.parquet": {
       "size_bytes": 3379596,
@@ -4992,9 +5035,9 @@
       "rows": 13019
     },
     "indian_state_act_sections/IN-KL.parquet": {
-      "size_bytes": 4625084,
-      "sha256": "904643c8040f0d81f8987c56768103761be813d7ddbba4fe83dbf68f063a8080",
-      "rows": 8385
+      "size_bytes": 4625979,
+      "sha256": "0507df463e25caf3bc4fbc41ae2fae961f857db1b11c76b93553280b691cb7c3",
+      "rows": 8386
     },
     "indian_state_act_sections/IN-LA.parquet": {
       "size_bytes": 456379,
@@ -5012,14 +5055,14 @@
       "rows": 2173
     },
     "indian_state_act_sections/IN-MN.parquet": {
-      "size_bytes": 901171,
-      "sha256": "2fc9873c4d48dde6100fac308f0001ca2016b34f98fa864dfc0ce5addb5b9c9b",
-      "rows": 1306
+      "size_bytes": 999404,
+      "sha256": "fa7afe5ff975a0ccd601a0482e737fc4c278a32c4473ae0a5ab80680bdf3c8a3",
+      "rows": 1558
     },
     "indian_state_act_sections/IN-MP.parquet": {
-      "size_bytes": 4050811,
-      "sha256": "885c5370bf56a61151399920712c1cd4d644b3124aa0136fba5681f97998283f",
-      "rows": 4894
+      "size_bytes": 4094261,
+      "sha256": "4c58add9f6d68ffbfa092732a3c0cba73d01ac242a1a44f640b4d3ab2d80066a",
+      "rows": 5011
     },
     "indian_state_act_sections/IN-MZ.parquet": {
       "size_bytes": 398169,
@@ -5027,9 +5070,9 @@
       "rows": 1670
     },
     "indian_state_act_sections/IN-NL.parquet": {
-      "size_bytes": 1078988,
-      "sha256": "1a0c4982e71d2c51ba50dee7570d7ab131c37c05bd3a0766343bda709dbb2871",
-      "rows": 2827
+      "size_bytes": 1079340,
+      "sha256": "083e60ac4452a95026b43a16e7fbb43ec181ae225e33e324e56fafb83af1449a",
+      "rows": 2828
     },
     "indian_state_act_sections/IN-OD.parquet": {
       "size_bytes": 2339805,
@@ -5037,9 +5080,9 @@
       "rows": 6175
     },
     "indian_state_act_sections/IN-PB.parquet": {
-      "size_bytes": 3933873,
-      "sha256": "aa521b73cdddc3db49d639a33ce186e35d9ba9d42a7dee9eadade3053ab86648",
-      "rows": 8281
+      "size_bytes": 3954435,
+      "sha256": "64097626e161d5cec0670bf36483d29a4f6540d1052c8259032f4736e1797d12",
+      "rows": 8326
     },
     "indian_state_act_sections/IN-PY.parquet": {
       "size_bytes": 1358085,
@@ -5052,14 +5095,14 @@
       "rows": 11103
     },
     "indian_state_act_sections/IN-SK.parquet": {
-      "size_bytes": 1491099,
-      "sha256": "ef49c912bfb95d151cb7baff3aa3ecdd419f8f3babc0ebc784b223174ea64996",
-      "rows": 1325
+      "size_bytes": 1499597,
+      "sha256": "6593add5769cba803eefc381c901f024d66df8be8bc788e7d444650174e4eab8",
+      "rows": 1326
     },
     "indian_state_act_sections/IN-TN.parquet": {
-      "size_bytes": 3689177,
-      "sha256": "56046b855879ed4ea57603951ab42b093528d4c013306fc2849d668fc3583e76",
-      "rows": 9481
+      "size_bytes": 3690007,
+      "sha256": "5e75870adbdce335c0cfb372665cb7924f509022f0f27313d612d57a879c83a1",
+      "rows": 9488
     },
     "indian_state_act_sections/IN-TR.parquet": {
       "size_bytes": 1507038,
@@ -5077,9 +5120,9 @@
       "rows": 4845
     },
     "indian_state_act_sections/IN-UP.parquet": {
-      "size_bytes": 4018410,
-      "sha256": "150f95fb16932e137d7236e1963ca2e50e4b86673adccd7deb5540fad8dda93f",
-      "rows": 6894
+      "size_bytes": 4025453,
+      "sha256": "594b9851a8d4875622a942d9dad2c8fea5b4e2ba2c0f05acc789d97fbb042026",
+      "rows": 6901
     },
     "indian_state_act_sections/IN-WB.parquet": {
       "size_bytes": 5104621,
@@ -5105,6 +5148,86 @@
       "size_bytes": 3264963,
       "sha256": "bba6428dc7f97e23c0ffb90daf69ef5303724d10bdf0d68336cf4f24fdea597a",
       "rows": 48865
+    },
+    "subordinate_legislation_texts/0.parquet": {
+      "size_bytes": 7954699,
+      "sha256": "272a2e3d50dd57e09cd779454bbf095c7443571d2072df8c5a5748a4451a1da2",
+      "rows": 1442
+    },
+    "subordinate_legislation_texts/1.parquet": {
+      "size_bytes": 7727649,
+      "sha256": "de835281d1cdd23ca60a33e5a9aa3068d5d7d6d2c36ef349a75aecfee7d30401",
+      "rows": 1464
+    },
+    "subordinate_legislation_texts/2.parquet": {
+      "size_bytes": 7617225,
+      "sha256": "3a87b8e92b4496db344234d9fdbfc1868c331ba13b2ef9998645983ae74453fc",
+      "rows": 1451
+    },
+    "subordinate_legislation_texts/3.parquet": {
+      "size_bytes": 7612815,
+      "sha256": "d47545b50d7d903a52bda32815aea20797960118bfffd5a2529dd767be421f39",
+      "rows": 1474
+    },
+    "subordinate_legislation_texts/4.parquet": {
+      "size_bytes": 7013640,
+      "sha256": "e64fb1d42dd74dbea972920e42abb1ed80952d57bff271269bc378e7c19616de",
+      "rows": 1434
+    },
+    "subordinate_legislation_texts/5.parquet": {
+      "size_bytes": 8278321,
+      "sha256": "387bfee22deb0b0f0186d5ed7d106ea1e2041d5577bbd67ad85792333bef3ef9",
+      "rows": 1421
+    },
+    "subordinate_legislation_texts/6.parquet": {
+      "size_bytes": 6156184,
+      "sha256": "d6c91aa2c29d729cd2eec0dc4fae7e47bb974cbf89dbc3d09fdbd4b6217dc264",
+      "rows": 1436
+    },
+    "subordinate_legislation_texts/7.parquet": {
+      "size_bytes": 7962217,
+      "sha256": "8c0c3590b1ff61c4ec0e06953df1cdc62ad581ccda6a6f9d58f3530bca8dd10a",
+      "rows": 1458
+    },
+    "subordinate_legislation_texts/8.parquet": {
+      "size_bytes": 6693827,
+      "sha256": "f5051d3ac093a117198bcfeb5aa04c85cb90ef6a7151e0c3b41e9207fe5e58fc",
+      "rows": 1407
+    },
+    "subordinate_legislation_texts/9.parquet": {
+      "size_bytes": 6483134,
+      "sha256": "4a8e38ab92ca2211a03876d249ea377a4c56d5cbb3a660ea9c31d6b7d78748c0",
+      "rows": 1421
+    },
+    "subordinate_legislation_texts/a.parquet": {
+      "size_bytes": 8062989,
+      "sha256": "25c0f1dfb8aa02858375a2edbc436e9cbb1c0e8029a527129151b6e64d5fe6cf",
+      "rows": 1472
+    },
+    "subordinate_legislation_texts/b.parquet": {
+      "size_bytes": 8180791,
+      "sha256": "53f67d1e20659b56bf464b91dc1f433708449bef3404fc640c0d5e3f47fde3da",
+      "rows": 1492
+    },
+    "subordinate_legislation_texts/c.parquet": {
+      "size_bytes": 7603114,
+      "sha256": "722b6a58015f8a5e26f781655c7fd3d5ff3e64e71c675bb1b8997956d8b43fd3",
+      "rows": 1461
+    },
+    "subordinate_legislation_texts/d.parquet": {
+      "size_bytes": 7658663,
+      "sha256": "e235d323a2e0710a9f42e747e37c803e42fdcf858f2d43da81091953bf542e92",
+      "rows": 1491
+    },
+    "subordinate_legislation_texts/e.parquet": {
+      "size_bytes": 8232532,
+      "sha256": "c9dd5bc76dfe0e632879fbeb6ec7032cb1438b83518f60f536b68a59e1199bb9",
+      "rows": 1426
+    },
+    "subordinate_legislation_texts/f.parquet": {
+      "size_bytes": 7361681,
+      "sha256": "20035d241a9cbd23961ce09c126e3ba56ae023c63413be49d028f79496f2e93e",
+      "rows": 1421
     },
     "indian_central_acts_complete.jsonl.gz": {
       "size_bytes": 10678452,
