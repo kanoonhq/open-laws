@@ -348,7 +348,7 @@ Footnotes record *that* a provision changed and when, but only ~27% quote the re
 - **Milestone**: Release **v0.8.0** (target set by census, not the §1 estimate).
 
 ### Phase 5: Central Rules & Subordinate Legislation
-- **Start with India Code's per-Act subordinate legislation tabs** (Rules, Regulations, Notifications, Orders), which are already keyed to parent Acts.
+- **Start with India Code's per-Act subordinate legislation tabs** (Rules, Regulations, Notifications, Orders), which are already keyed to parent Acts. **Done (v0.4.0 catalogue, v0.6.0 text):** 48,865 items and the machine-extracted text of their 23,171 PDFs (97.8% with usable text; English OCR for scans), from the India Code mirror.
 - **Then regulators**: Companies Rules (MCA), SEBI Regulations, Insolvency Regulations (IBBI), GST Rules & Notifications (CBIC), Income-tax Rules & Notifications (CBDT), RBI Master Directions (licence check required for ungazetted material).
 - **Milestone**: Release **v1.0.0** (The Comprehensive Indian Statutory Universe).
 

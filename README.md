@@ -54,6 +54,8 @@ configs:
   data_files: indian_central_act_supplement_documents.parquet
 - config_name: central_supplement_sections
   data_files: indian_central_act_supplement_sections.parquet
+- config_name: subordinate_texts
+  data_files: subordinate_legislation_texts.parquet
 ---
 
 # Open Laws India (`kanoonhq/open-laws`)
@@ -72,9 +74,10 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 - **Statutory Amendment Footnotes**: 28,656 (22,674 with explicit `w.e.f.` dates; 47.84% linked to a section)
 - **Criminal Transition Mappings**: 107 key provisions (IPC→BNS, CrPC→BNSS, IEA→BSA)
 - **Time layer (v0.3.0)**: 28,659 amendment events, 64,172 section-version slices, 4 judicial events, 47 jurisdictions and 617 state amendments. Most history before the current text is `unknown`/`unavailable` until gazette sources arrive; see [Time layer](#time-layer-v030).
-- **State Acts (v0.4.0)**: 9,170 works and 9,999 documents from 35 States and UTs (every one India Code lists State Acts for; Lakshadweep has no legislature and none), with 244,384 section rows of **machine-extracted** text (82.4% of documents with text segmented into sections), and a catalogue of 48,865 rules, notifications, orders and other subordinate instruments under State and Central Acts. Built from a checksummed mirror of India Code; see [State Acts and subordinate legislation](#state-acts-and-subordinate-legislation-v040).
+- **State Acts (v0.4.0)**: 9,170 works and 9,999 documents from 35 States and UTs (every one India Code lists State Acts for; Lakshadweep has no legislature and none), with 245,350 section rows of **machine-extracted** text (81.6% of documents with text segmented into sections), and a catalogue of 48,865 rules, notifications, orders and other subordinate instruments under State and Central Acts. Built from a checksummed mirror of India Code; see [State Acts and subordinate legislation](#state-acts-and-subordinate-legislation-v040).
 - **Central supplement (v0.5.0)**: 105 Central Acts India Code lists but the main corpus lacks, among them the Code on Wages, 2019, the Code on Social Security, 2020, the Mediation Act, 2023, the Telecommunications Act, 2023 and the Central Excise Act, 1944, with 3,284 section rows of **machine-extracted** text; see [Central supplement](#central-supplement-v050).
-- **Coverage**: Central Acts, and State Acts as India Code held them in mid-2024. Not yet included: Central Acts enacted after mid-2024, the Constitution of India, State Acts made after mid-2024, the text of subordinate legislation (catalogue only), and the historical wording of most sections.
+- **Subordinate legislation text (v0.6.0)**: the **machine-extracted** text of all 23,171 PDFs behind the 48,865 catalogued rules, notifications and orders (22,656 with usable text, about 410 million characters), each tagged with the jurisdictions of the Acts it is made under. Scans without a text layer are OCR'd; see [Subordinate legislation text](#subordinate-legislation-text-v060).
+- **Coverage**: Central Acts, and State Acts as India Code held them in mid-2024. Not yet included: Central Acts enacted after mid-2024, the Constitution of India, State Acts made after mid-2024, and the historical wording of most sections.
 - **License**: [CC0 1.0 Universal (Public Domain Dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ---
@@ -94,11 +97,12 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 | `state_amendments.parquet` | `state_amendments` | 617 state amendments to Central Acts, parsed from the 353 STATE AMENDMENT blocks in section text. |
 | `indian_state_acts.parquet` | `state_acts` | One row per State or UT work (9,170): jurisdiction-qualified `work_id` (`in-mh/act/2018/18`), `jurisdiction`, `enacting_jurisdiction`, title, year, number, dates, `document_count`, `section_count`, `text_status` and provenance. |
 | `indian_state_act_documents.parquet` | `state_documents` | One row per PDF of a work (9,999): `document_id`, `text_source`, `text_status`, `language`, `is_art_348_translation`, `segmentation`, `section_count` and provenance. |
-| `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (244,384 rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
+| `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (245,350 rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
 | `subordinate_legislation.parquet` | `subordinate` | A catalogue (metadata, no text) of 48,865 rules, notifications, circulars, regulations, orders, ordinances and statutes, each attached to its parent State work or Central Act. |
 | `indian_central_acts_supplement.parquet` | `central_supplement` | One row per Central work in the India Code mirror but not in `indian_central_acts` (105): `work_id` (`in-central/act/2019/29`), legacy `act_id`, title, year, number, ministry, dates, `document_count`, `section_count`, `text_status` and provenance. |
 | `indian_central_act_supplement_documents.parquet` | `central_supplement_documents` | One row per PDF of a supplement work (103), with the columns of `indian_state_act_documents`. |
 | `indian_central_act_supplement_sections.parquet` | `central_supplement_sections` | Machine-extracted text of every supplement document (3,284 rows), with the columns of `indian_state_act_sections`. |
+| `subordinate_legislation_texts.parquet` | `subordinate_texts` | Machine-extracted text of each subordinate PDF (23,171 rows), joined to `subordinate_legislation` on `source_sha256`: `parent_jurisdictions`, `item_count`, `text_source`, `text_status`, `language`, `text_chars`, `text`. Over 50 MB it is split by the first hex digit of the hash into `subordinate_legislation_texts/{0-f}.parquet`. |
 | `indian_central_acts_complete.jsonl.gz` | — | Hierarchical complete archive (each line is an Act with nested sections and footnotes). |
 | `manifest.json` | — | Row counts, sizes and SHA-256 checksums for every file, plus a `coverage` report (footnote linkage; events by operation; slices by `status` and `text_status`; judicial events by effect; jurisdiction and state-amendment counts; the State Act census per jurisdiction: works, documents, text status, segmented share and subordinate items). |
 
@@ -229,7 +233,7 @@ v0.4.0 adds the Acts of every State and Union territory on India Code (35 jurisd
 
 | Column | Values |
 | :--- | :--- |
-| `text_source` | `born_digital`, `ocr_layer` (the PDF producer or creator names OCR software), `none` |
+| `text_source` | `born_digital`, `ocr_layer` (the PDF producer or creator names OCR software), `tesseract_ocr` (a scan with no text layer, OCR'd by this project: v0.6.0), `none` |
 | `text_status` | `extracted`; `no_text_layer` (under 200 non-space characters: a scan with no text layer); `legacy_font` (pre-Unicode Devanagari fonts, unreadable as text); `extraction_failed` (the extractor could not read the PDF); `not_a_pdf` (the mirror holds India Code's "500 Server Error/404" page in place of the PDF). Every PDF has a text record (the build fails otherwise); a work's `text_status` is `no_document` only when it has no PDF |
 | `language` | `en`, `hi` or `mixed`, from letter counts |
 | `is_art_348_translation` | the text is an English translation published under Article 348(3), so the authoritative text is in another language |
@@ -266,7 +270,7 @@ python scripts/build_dataset.py --input-dir .cache/inputs/v0.1.1 --output-dir da
 python scripts/validate.py
 ```
 
-`--select subordinate` (or `all`) fetches the subordinate PDFs as well. The catalogue needs only the metadata, so v0.4.0 does not fetch them. The `pdftotext` version is recorded in each document's `extractor`. Rebuilds are byte-identical only with the same text records.
+`--select subordinate` (or `all`) fetches the subordinate PDFs as well (v0.6.0: about 27 GB, 23,171 files). Add `--ocr` to `extract_mirror_texts.py` to OCR scans with no text layer (needs `tesseract` and `pdftoppm`). The `pdftotext` version is recorded in each document's `extractor`. Rebuilds are byte-identical only with the same text records.
 
 ### Querying State Acts (DuckDB)
 
@@ -307,6 +311,8 @@ From v0.5.0 the same document and section checks run on the Central supplement t
 - no supplement work is an Act the corpus holds, by `act_id` or by the year of an Act's `act_number`;
 - a Central subordinate item's `parent_work_id`, when set, is a supplement work, and only when `parent_act_id` is null.
 
+From v0.6.0 it also checks that every subordinate text is the PDF of a subordinate item, that its `item_count` and `parent_jurisdictions` agree with those items, and that `text` is set, with `text_chars` its length, exactly when `text_status` is `extracted`.
+
 That the rows tile the extracted text is checked by the build tests against the text records; `data/` does not ship the text records.
 
 ---
@@ -320,6 +326,28 @@ The main Central corpus (`indian_central_acts`, from India Code's structured dat
 - **`indian_central_act_supplement_sections`** (config `central_supplement_sections`): 3,284 rows of **machine-extracted** text (82 of 103 documents segmented into sections, 79.6%).
 
 The supplement's text is machine-extracted, like the State Acts' (see the note above): it is not the verbatim text of `indian_central_act_sections`, and it has no footnotes, amendment events or section versions. Subordinate items under these Acts now name their supplement work in `parent_work_id`, so all 365 Central parents in the catalogue resolve (357 to `indian_central_acts`, 8 to the supplement). India Code files a few State Acts (e.g. the Madhya Pradesh Aadhaar Act, 2019) and pre-Independence provincial Acts as Central; the supplement keeps India Code's classification.
+
+---
+
+## Subordinate legislation text (v0.6.0)
+
+v0.6.0 fetches the 23,171 PDFs behind the `subordinate_legislation` catalogue from the archive.org mirror (every one verified against its SHA-256) and adds their text:
+
+- **`subordinate_legislation_texts`** (config `subordinate_texts`): one row per PDF, keyed by `source_sha256`, the column it shares with `subordinate_legislation`. `item_count` is the number of catalogue items that list the PDF. `parent_jurisdictions` is the sorted list of their `parent_jurisdiction` codes, so `list_contains(parent_jurisdictions, 'IN-UP')` selects Uttar Pradesh texts without a join. It holds one code for all but 45 PDFs, which are listed under Acts of more than one jurisdiction, mostly a Central Act and one State. `text_source`, `text_status` and `language` are classified exactly as for State Act documents. `text` is the whitespace-normalised text, null unless `text_status` is `extracted`. Subordinate texts are not segmented into sections.
+- 22,656 PDFs (97.8%) have usable text: 15,480 born-digital, 7,181 with a scanner's OCR layer, and 100 OCR'd by this project. 459 are scans without a readable text layer, 54 use pre-Unicode fonts and 2 are India Code error pages. 18,087 are in English, 488 in Hindi and 4,081 mixed.
+- 11,528 PDFs sit under Central Acts; Uttar Pradesh (2,128), Delhi (1,938), Madhya Pradesh (1,160) and Rajasthan (966) have the most among States.
+
+**OCR.** From v0.6.0, `extract_mirror_texts.py --ocr` reads a PDF whose text layer has under 200 non-space characters with tesseract (English, 300 dpi page images). The OCR text is used only when tesseract's mean word confidence is at least 70; otherwise the PDF stays `no_text_layer`. Rows whose text came from this OCR have `text_source = tesseract_ocr` and the engine as `extractor`. This also gives text to 213 State Act documents that had none in v0.4.0, mostly Assam, Andhra Pradesh and Manipur scans. Scans in Gujarati, Hindi and other scripts stay `no_text_layer`.
+
+```sql
+-- Uttar Pradesh rules and notifications that mention stamp duty
+SELECT i.category, i.issued_date, i.title, i.parent_title
+FROM 'hf://datasets/kanoonhq/open-laws/subordinate_legislation_texts/*.parquet' t
+JOIN 'hf://datasets/kanoonhq/open-laws/subordinate_legislation.parquet' i USING (source_sha256)
+WHERE list_contains(t.parent_jurisdictions, 'IN-UP') AND i.parent_jurisdiction = 'IN-UP'
+  AND t.text ILIKE '%stamp duty%'
+ORDER BY i.issued_date NULLS LAST;
+```
 
 ---
 
@@ -367,15 +395,15 @@ print(f"Loaded {len(df)} sections across {df['act_id'].nunique()} acts.")
 - `amendment_events` has no `publication_date` or `commencement_date` yet, so `is_retrospective` is always null. `judicial_events` holds only the four seed rulings.
 - `state_amendments.source_url` cites the frozen v0.1.1 sections-table row the entry was parsed from (the corpus records no per-section portal URL), and `effective_date` is set only where a `(w.e.f. …)` date is printed with the reference (20 rows).
 - The crosswalk covers key provisions only; it is not the full official correspondence table.
-- State Act text is machine-extracted and not verbatim (see [State Acts](#state-acts-and-subordinate-legislation-v040)). PDFs with no text layer (`no_text_layer`) are not OCR'd, poor OCR layers are not re-OCR'd, and pre-Unicode Devanagari (`legacy_font`) text is not converted. These documents have no section rows.
-- Segmentation passes its confidence gate for 82.4% of documents with text, and this varies by State: from 60.2% (Sikkim), 62.0% (Madhya Pradesh) and 67.3% (Manipur) up to 98.1% (Puducherry). Margin notes interleaved with the text are only whitespace-normalised.
-- State Acts cover India Code as mirrored in mid-2024. State Act time layers (versions, amendment events) and State amendments from State Gazettes are not included. Subordinate legislation is a catalogue without text, and the mirror's 855 Central records are counted in the census but do not refresh the Central corpus.
+- State Act text is machine-extracted and not verbatim (see [State Acts](#state-acts-and-subordinate-legislation-v040)). PDFs with no text layer are OCR'd in English only (`tesseract_ocr`; other scripts stay `no_text_layer`), poor OCR layers are not re-OCR'd, and pre-Unicode Devanagari (`legacy_font`) text is not converted. These documents have no section rows.
+- Segmentation passes its confidence gate for 81.6% of documents with text, and this varies by State: from 59.7% (Sikkim), 62.3% (Madhya Pradesh) and 68.4% (Manipur) up to 98.1% (Puducherry). Margin notes interleaved with the text are only whitespace-normalised.
+- State Acts cover India Code as mirrored in mid-2024. State Act time layers (versions, amendment events) and State amendments from State Gazettes are not included. Subordinate legislation text is machine-extracted and not segmented into sections, and the mirror's 855 Central records are counted in the census but do not refresh the Central corpus.
 
 ---
 
 ## Roadmap
 
-[`PROCUREMENT_PLAN.md`](PROCUREMENT_PLAN.md) sets out the expansion: refreshing Central Acts to 2026 and adding the Constitution, a point-in-time layer (amendment events, historical section versions, commencement notifications, court rulings affecting validity), State Acts and state amendments, subordinate legislation, and per-record provenance. v0.4.0 delivers the State Acts and the subordinate catalogue from the India Code mirror. Still to come: State Act time layers, State Gazette amendments, the text of subordinate legislation, and Acts made after mid-2024.
+[`PROCUREMENT_PLAN.md`](PROCUREMENT_PLAN.md) sets out the expansion: refreshing Central Acts to 2026 and adding the Constitution, a point-in-time layer (amendment events, historical section versions, commencement notifications, court rulings affecting validity), State Acts and state amendments, subordinate legislation, and per-record provenance. v0.4.0 delivers the State Acts and the subordinate catalogue from the India Code mirror, v0.5.0 the Central Acts the corpus lacked and v0.6.0 the text of subordinate legislation. Still to come: State Act time layers, State Gazette amendments, non-English OCR, and Acts made after mid-2024.
 
 ---
 

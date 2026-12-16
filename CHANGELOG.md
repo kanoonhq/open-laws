@@ -2,6 +2,22 @@
 
 All notable changes to Open Laws India are recorded here. Versions follow the dataset release tags.
 
+## v0.6.0 (unreleased)
+
+The text of subordinate legislation: all 23,171 PDFs behind the `subordinate_legislation` catalogue, fetched from the archive.org mirror and machine-extracted, plus English OCR for scans with no text layer. The earlier tables are unchanged apart from the State Act documents and sections that OCR gave text to.
+
+### Added
+
+- **`subordinate_legislation_texts`** (config `subordinate_texts`): one row per subordinate PDF (23,171), joined to `subordinate_legislation` on `source_sha256`, with `parent_jurisdictions` (the sorted jurisdiction codes of the Acts it is listed under), `item_count`, `pages`, `producer`, `creator`, `extractor`, `text_source`, `text_status`, `language`, `text_chars` and the whitespace-normalised `text`. 22,656 PDFs (97.8%) have usable text, about 410 million characters. Partitioned into `subordinate_legislation_texts/{0-f}.parquet` by the first hex digit of the hash.
+- **OCR** (`extract_mirror_texts.py --ocr`): a PDF whose text layer has under 200 non-space characters is rasterised at 300 dpi and read by tesseract (English). The text is used when the mean word confidence is at least 70, and the attempt is recorded in the text record either way. Such rows have the new `text_source` value `tesseract_ocr` and the OCR engine as `extractor`.
+- **Validator**: every subordinate text is the PDF of a subordinate item; `item_count` and `parent_jurisdictions` agree with those items; `text` is set, with `text_chars` its length, exactly when `text_status` is `extracted`.
+- Manifest coverage key `subordinate_texts`: text source, status and language counts, PDFs shared across jurisdictions, and texts per jurisdiction.
+
+### Changed
+
+- **`indian_state_act_documents`** and **`indian_state_act_sections`**: 213 State Act documents that were `no_text_layer` (mostly Assam, Andhra Pradesh and Manipur scans) now have `tesseract_ocr` text and section rows: 9,837 documents with text (was 9,624), 245,350 section rows (was 244,384), 81.6% segmented (was 82.4%).
+- `VERSION` is `v0.6.0`, so the crawler User-Agent follows.
+
 ## v0.5.0 (unreleased)
 
 The Central supplement: the 105 Central works the India Code mirror lists but the v0.1.1 corpus lacks, built from the mirror PDFs already fetched for v0.4.0. The v0.4.0 tables are unchanged apart from the subordinate catalogue's Central parents.
