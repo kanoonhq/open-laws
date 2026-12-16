@@ -8,10 +8,14 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 from conftest import GAZETTE_DIRS, BuildOutput, corrupt_output, load_fixture_rows, run_build, run_validator, \
     write_input_dir
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from enrich.central_supplement import gazette_metadata  # noqa: E402
 
 WORKS = "indian_central_acts_supplement.parquet"
 DOCUMENTS = "indian_central_act_supplement_documents.parquet"
@@ -69,7 +73,7 @@ def test_a_gazette_act_without_a_readable_number_fails_the_build(tmp_path: Path)
     shutil.copytree(GAZETTE_DIRS[0], prs)
     record = prs / "texts" / f"{LEVY_SHA}.json"
     text = json.loads(record.read_text(encoding="utf-8"))
-    record.write_text(json.dumps({**text, "text": text["text"].replace("No. 7 of 2025", "No. 7Hof 2025")}),
+    record.write_text(json.dumps({**text, "text": text["text"].replace("No. 7 of 2025", "No. LEVY 7 ofIMAGINARY 2025")}),
                       encoding="utf-8")
     result = run_build(write_input_dir(load_fixture_rows(), tmp_path / "in"), tmp_path / "out", check=False,
                        gazette_dirs=[prs, GAZETTE_DIRS[1]])
@@ -92,3 +96,12 @@ def test_a_state_document_without_a_dspace_item_fails_validation(built: BuildOut
     result = run_validator(bad.dir)
     assert result.returncode != 0
     assert "do not fit a mirror document" in result.stdout
+
+
+def test_a_number_garbled_by_the_bill_overlay_still_parses() -> None:
+    text = ("The following Act of Parliament received the assent of the President on the Bill No. 54-F of 2024 "
+            "4th April, 2025 and is hereby published:— THE BOILERS ACT, 2025 No. 12Hof 2025OF PARLIAMENT) "
+            "BE it enacted by Parliament. 1. Short title.—(1) This Act may be called the Boilers Act, 2025.")
+    m = gazette_metadata({"sha256": "c5" * 32, "title": "The Boilers Act, 2025", "source": "prs"}, text, {})
+    assert (m["Act Year"], m["Act Number"], m["Enactment Date"], m["Short Title"]) == (
+        "2025", "12", "2025-04-04", "The Boilers Act, 2025")
