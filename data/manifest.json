@@ -9,7 +9,7 @@
     2023
   ],
   "export_timestamp": "2026-01-01T00:00:00+00:00",
-  "version": "v0.6.0",
+  "version": "v0.7.0",
   "coverage": {
     "acts_with_assent_date": 861,
     "footnote_linkage_rate": 0.4784,
@@ -4457,32 +4457,38 @@
       }
     },
     "central_supplement_documents": {
-      "documents": 103,
-      "records_collapsed": 187,
+      "documents": 221,
+      "records_collapsed": 189,
       "text_source": {
-        "born_digital": 103
+        "born_digital": 220,
+        "tesseract_ocr": 1
       },
       "text_status": {
-        "extracted": 103
+        "extracted": 221
       },
       "language": {
-        "en": 103
+        "en": 221
       },
       "art_348_translations": 0,
       "by_jurisdiction": {
         "IN-CENTRAL": {
-          "documents": 103,
+          "documents": 221,
           "text_status": {
-            "extracted": 103
+            "extracted": 221
           }
         }
       }
     },
     "central_supplement": {
-      "works": 105,
+      "works": 223,
       "works_without_documents": 2,
+      "source": {
+        "constitution": 1,
+        "india_code_mirror": 105,
+        "prs": 117
+      },
       "text_status": {
-        "extracted": 103,
+        "extracted": 221,
         "no_document": 2
       },
       "by_decade": {
@@ -4497,31 +4503,31 @@
         "1910s": 3,
         "1920s": 4,
         "1940s": 2,
-        "1950s": 4,
+        "1950s": 5,
         "1960s": 3,
         "1970s": 2,
         "1980s": 1,
         "1990s": 3,
         "2000s": 2,
-        "2010s": 3,
-        "2020s": 28
+        "2010s": 10,
+        "2020s": 138
       }
     },
     "central_supplement_sections": {
-      "rows": 3284,
+      "rows": 6407,
       "structural_unit": {
-        "document": 21,
-        "preamble": 82,
-        "section": 3181
+        "document": 22,
+        "preamble": 199,
+        "section": 6186
       },
-      "documents": 103,
-      "segmented": 82,
-      "segmented_share": 0.7961,
+      "documents": 221,
+      "segmented": 199,
+      "segmented_share": 0.9005,
       "by_jurisdiction": {
         "IN-CENTRAL": {
-          "documents": 103,
-          "segmented": 82,
-          "segmented_share": 0.7961
+          "documents": 221,
+          "segmented": 199,
+          "segmented_share": 0.9005
         }
       }
     },
@@ -4941,7 +4947,7 @@
     },
     "indian_act_section_versions.parquet": {
       "size_bytes": 8887582,
-      "sha256": "ad51c07be6e6125cbbfbc3c28e36d08d959b3edfa74b5f79d016ae28e93d7453",
+      "sha256": "c6cdfbabb5e79f3e9c08aa9c25a9f47756ce5c60f25cc4f2d2217dd05145a9da",
       "rows": 64172
     },
     "indian_state_act_documents.parquet": {
@@ -5130,19 +5136,19 @@
       "rows": 16262
     },
     "indian_central_act_supplement_documents.parquet": {
-      "size_bytes": 21855,
-      "sha256": "252e1986c9d16676a4e2ce3cd376ea4efb6cb2e65eda030c046f7e188677d725",
-      "rows": 103
+      "size_bytes": 33209,
+      "sha256": "e24e31b4633b03352305959c91f168f5742b7356ffbf48073735901cc16d8d0c",
+      "rows": 221
     },
     "indian_central_acts_supplement.parquet": {
-      "size_bytes": 28877,
-      "sha256": "6ac5dc12809bbc3a95fd2cc61c1be0ddf59e6455c907baf93e0dd20b3f2f3fd5",
-      "rows": 105
+      "size_bytes": 39800,
+      "sha256": "2b17ed03c59e31c7512ee7831dafa74c37112a78355e01cef7bd2547fac67cfb",
+      "rows": 223
     },
     "indian_central_act_supplement_sections.parquet": {
-      "size_bytes": 876637,
-      "sha256": "cb4f237c00c7a0d3de4bf87d65e3637ad9325233d3e944f670c5cbb83a03643b",
-      "rows": 3284
+      "size_bytes": 1831869,
+      "sha256": "67170caa93029d6e2ff069036c5dcc4f478b01c9f900383319e1796666ca5066",
+      "rows": 6407
     },
     "subordinate_legislation.parquet": {
       "size_bytes": 3264963,
