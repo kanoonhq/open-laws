@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -161,13 +162,14 @@ LINES = ["THE IMAGINARY FEES ACT, 1999", "1. Short title and commencement.", "Th
          "at the rates the Government may specify."]
 
 
-def scanned_pdf(lines: list[str]) -> bytes:
+def scanned_pdf(lines: list[str], font_path: str | None = None) -> bytes:
     """An image-only PDF (no text layer) of the lines, as a scanner makes."""
     from io import BytesIO
 
     from PIL import Image, ImageDraw, ImageFont
     image = Image.new("L", (1700, 2200), 255)
-    draw, font = ImageDraw.Draw(image), ImageFont.load_default(size=44)
+    font = ImageFont.truetype(font_path, 56) if font_path else ImageFont.load_default(size=44)
+    draw = ImageDraw.Draw(image)
     for i, line in enumerate(lines):
         draw.text((120, 150 + 80 * i), line, fill=0, font=font)
     out = BytesIO()
@@ -219,6 +221,35 @@ def test_ocr_redoes_only_records_without_a_text_layer_or_an_attempt(
     assert text_record(cache, scan)["ocr"]["used"] is True and "ocr" not in text_record(cache, digital)
     run(cache, "--ocr")
     assert "2 already extracted; extracted 0" in capsys.readouterr().out
+
+
+DEVANAGARI_FONTS = ["/System/Library/Fonts/Kohinoor.ttc",
+                    "/usr/share/fonts/truetype/lohit-devanagari/Lohit-Devanagari.ttf",
+                    "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"]
+DEVANAGARI_FONT = next((f for f in DEVANAGARI_FONTS if Path(f).exists()), None)
+# Words without vowel signs that need reordering (PIL lays out text without shaping here).
+HINDI_LINES = ["भारत सरकार का राजपत्र", "असाधारण भाग दो खंड एक", "सरकार का आदेश", "भारत सरकार का राजपत्र",
+               "सरकार का आदेश सभा", "असाधारण भाग दो खंड एक"]
+
+
+def has_hindi_ocr() -> bool:
+    run = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, check=False)
+    return "hin" in run.stdout.split()
+
+
+@needs_tesseract
+@pytest.mark.skipif(DEVANAGARI_FONT is None, reason="no Devanagari font to draw the scan")
+def test_a_devanagari_scan_english_cannot_read_is_read_in_hindi(tmp_path: Path) -> None:
+    if not has_hindi_ocr():
+        pytest.skip("tesseract has no hin language data")
+    scan = scanned_pdf(HINDI_LINES * 3, DEVANAGARI_FONT)  # over MIN_TEXT_CHARS
+    cache = mirror_cache(tmp_path, [scan])
+    assert run(cache, "--ocr") == 0
+    record = text_record(cache, scan)
+    assert (record["ocr"]["lang"], record["ocr"]["script"], record["ocr"]["used"]) == ("hin+eng", "Devanagari", True)
+    assert "सरकार" in record["text"]
+    from enrich.state_act_documents import classify_text
+    assert classify_text(record)["language"] == "hi"
 
 
 def test_ocr_text_is_classified_as_tesseract_ocr_with_its_engine_as_extractor() -> None:

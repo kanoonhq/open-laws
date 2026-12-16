@@ -22,6 +22,11 @@ Text record, written to {cache-dir}/texts/{sha256}.json:
                                      each page. Otherwise the text layer is
                                      kept and the attempt is recorded, so it
                                      is not retried.
+                                     When English OCR is not used, the script
+                                     is detected (tesseract --psm 0) and a
+                                     Devanagari scan is OCR'd again in hin+eng;
+                                     ocr then also has script (null: none
+                                     found), and that attempt is not retried.
 
 A PDF that already has a record is skipped, so a re-run resumes; with --ocr, a
 record without a usable text layer and no OCR attempt is redone. The run exits
@@ -53,6 +58,12 @@ PDF_HEADER_WINDOW = 1024  # readers accept %PDF anywhere in the first 1 KiB
 INFO_LINE = re.compile(r"([^:]+):\s*(.*)")
 MIN_TEXT_CHARS = 200  # fewer non-space characters: no usable text layer (as enrich/state_act_documents.py)
 OCR_LANG = "eng"
+# A scan English OCR cannot read is retried in the language of the script
+# tesseract's orientation and script detection finds on its first pages (with
+# English, for bilingual gazettes). Only Devanagari for now: the build labels
+# Devanagari text "hi" and has no label for other Indic scripts.
+SCRIPT_LANGS = {"Devanagari": "hin+eng"}
+SCRIPT_PAGES = 3  # pages tried for script detection (a cover page may be blank)
 OCR_DPI = 300
 MIN_OCR_CONFIDENCE = 70.0  # mean tesseract word confidence (0-100) for OCR text to be used
 MAX_OCR_PAGES = 200  # longer scans are not OCR'd (recorded with confidence null)
@@ -83,6 +94,28 @@ def needs_ocr(record: dict) -> bool:
             and sum(not ch.isspace() for ch in text) < MIN_TEXT_CHARS)
 
 
+def needs_script_ocr(record: dict) -> bool:
+    """A record English OCR could not read, whose script has not been detected yet."""
+    ocr = record.get("ocr") or {}
+    return (ocr.get("lang") == OCR_LANG and not ocr.get("used") and ocr.get("confidence") is not None
+            and "script" not in ocr)
+
+
+def ocr_script(pdf: Path, pages: int) -> str | None:
+    """The script tesseract's orientation and script detection (--psm 0) finds
+    on the first page where it finds one, of the first SCRIPT_PAGES."""
+    with tempfile.TemporaryDirectory() as tmp:
+        image = Path(tmp) / "p"
+        for page in range(1, min(pages, SCRIPT_PAGES) + 1):
+            subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", str(OCR_DPI), "-gray",
+                            "-png", "-singlefile", str(pdf), str(image)], capture_output=True, check=True)
+            run = subprocess.run(["tesseract", f"{image}.png", "-", "--psm", "0"],
+                                 capture_output=True, text=True, check=False)
+            if match := re.search(r"^Script:\s*(\S+)", run.stdout, re.MULTILINE):
+                return match.group(1)
+    return None
+
+
 def tsv_text(tsv: str) -> tuple[str, list[float]]:
     """The text of one page from tesseract's TSV output (words joined by spaces,
     lines by newlines, blocks and paragraphs by a blank line) and the
@@ -104,7 +137,7 @@ def tsv_text(tsv: str) -> tuple[str, list[float]]:
     return "".join(out) + ("\n" if out else ""), confidences
 
 
-def ocr_pages(pdf: Path, pages: int) -> tuple[str, float | None]:
+def ocr_pages(pdf: Path, pages: int, lang: str = OCR_LANG) -> tuple[str, float | None]:
     """OCR text of every page (a form feed ending each) and the mean word confidence."""
     texts, confidences = [], []
     with tempfile.TemporaryDirectory() as tmp:
@@ -112,7 +145,7 @@ def ocr_pages(pdf: Path, pages: int) -> tuple[str, float | None]:
             image = Path(tmp) / f"p{page}"
             subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", str(OCR_DPI), "-gray",
                             "-png", "-singlefile", str(pdf), str(image)], capture_output=True, check=True)
-            run = subprocess.run(["tesseract", f"{image}.png", "-", "-l", OCR_LANG, "tsv"],
+            run = subprocess.run(["tesseract", f"{image}.png", "-", "-l", lang, "tsv"],
                                  capture_output=True, check=True)
             text, confs = tsv_text(run.stdout.decode("utf-8", errors="replace"))
             texts.append(text + "\f")
@@ -120,14 +153,25 @@ def ocr_pages(pdf: Path, pages: int) -> tuple[str, float | None]:
     return "".join(texts), (round(sum(confidences) / len(confidences), 1) if confidences else None)
 
 
-def with_ocr(pdf: Path, record: dict, engine: str) -> dict:
-    """The record with an OCR attempt: OCR text replaces the text layer when
-    its mean word confidence is high enough."""
+def with_ocr(pdf: Path, record: dict, engine: str, lang: str = OCR_LANG, script: str | None = None) -> dict:
+    """The record with an OCR attempt in lang: OCR text replaces the text layer
+    when its mean word confidence is high enough. A script attempt records the
+    detected script."""
     pages = record.get("pages") or 0
-    text, confidence = ocr_pages(pdf, pages) if 0 < pages <= MAX_OCR_PAGES else ("", None)
+    text, confidence = ocr_pages(pdf, pages, lang) if 0 < pages <= MAX_OCR_PAGES else ("", None)
     used = confidence is not None and confidence >= MIN_OCR_CONFIDENCE
-    ocr = {"engine": engine, "lang": OCR_LANG, "dpi": OCR_DPI, "confidence": confidence, "used": used}
+    ocr = {"engine": engine, "lang": lang, "dpi": OCR_DPI, "confidence": confidence, "used": used,
+           **({"script": script} if script else {})}
     return {**record, "ocr": ocr, **({"text": text} if used else {})}
+
+
+def with_script_ocr(pdf: Path, record: dict, engine: str) -> dict:
+    """The record of a scan English OCR could not read, retried in its script's
+    language; else marked with the script found (null: none), not retried again."""
+    script = ocr_script(pdf, record.get("pages") or 0)
+    if script in SCRIPT_LANGS:
+        return with_ocr(pdf, record, engine, SCRIPT_LANGS[script], script)
+    return {**record, "ocr": {**record["ocr"], "script": script}}
 
 
 def pdf_info(pdf: Path) -> dict[str, str]:
@@ -175,14 +219,20 @@ def extract_one(cache_dir: Path, sha256: str, extractor: str, engine: str | None
         return "missing"
     path = cache_dir / "texts" / f"{sha256}.json"
     record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else extract(pdf, sha256, extractor)
-    if engine is not None and needs_ocr(record):
+    if engine is not None and (needs_ocr(record) or needs_script_ocr(record)):
         try:
-            record = with_ocr(pdf, record, engine)
+            record = with_ocr(pdf, record, engine) if needs_ocr(record) else record
+            record = with_script_ocr(pdf, record, engine) if needs_script_ocr(record) else record
         except subprocess.CalledProcessError as error:
             record = {**record, "ocr": {"engine": engine, "lang": OCR_LANG, "dpi": OCR_DPI, "confidence": None,
                                         "used": False, "error": f"{Path(error.cmd[0]).name} exit {error.returncode}"}}
     write_json(cache_dir / "texts" / f"{sha256}.json", record)
     return "failed" if record["text"] is None else "extracted"
+
+
+def needs_any_ocr(path: Path) -> bool:
+    record = json.loads(path.read_text(encoding="utf-8"))
+    return needs_ocr(record) or needs_script_ocr(record)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -192,14 +242,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, help="extract at most N PDFs (for a trial run)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--ocr", action="store_true",
-                        help="OCR (tesseract, English) PDFs without a usable text layer")
+                        help="OCR (tesseract, English; Hindi for Devanagari scans English cannot read) "
+                             "PDFs without a usable text layer")
     args = parser.parse_args(argv)
 
     texts = args.cache_dir / "texts"
     texts.mkdir(parents=True, exist_ok=True)
     shas = select_pdfs(read_records(args.cache_dir / "meta"), args.select)
     todo = [sha for sha in shas if not (texts / f"{sha}.json").exists()
-            or (args.ocr and needs_ocr(json.loads((texts / f"{sha}.json").read_text(encoding="utf-8"))))]
+            or (args.ocr and needs_any_ocr(texts / f"{sha}.json"))]
     done = len(shas) - len(todo)
     if args.limit is not None:
         todo = todo[:args.limit]
