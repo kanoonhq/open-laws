@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""
+Open Laws India — Back up the India Code mirror PDFs and text records to the Hub
+===============================================================================
+The build reads text records only, but re-extraction (new OCR languages, a
+better extractor) needs the PDFs, whose one public copy is the archive.org
+mirror. This uploads every verified mirror PDF and its text record to a
+dataset repo of its own:
+
+  pdfs/{sha256[:2]}/{sha256}.pdf      the PDF (its Hub LFS SHA-256 is its name)
+  texts/{sha256[:2]}/{sha256}.json    the text record extract_mirror_texts.py wrote
+
+The files are hard-linked into a staging folder (no copy) and sent with
+upload_large_folder, which resumes after an interruption. --verify lists the
+repo and checks every PDF is there with the SHA-256 it is named by.
+
+--prune-local then deletes local PDF bodies the Hub has verified and whose
+text is usable (text_status extracted), keeping the rest for future OCR, and
+the WARC files (a second copy of the same bodies) and the staging folder.
+
+Needs a Hugging Face write token for the repo's owner (`hf auth login`).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from crawlers.client import PoliteClient
+from enrich.state_act_documents import classify_text
+
+ROOT = Path(__file__).resolve().parents[1]
+REPO_ID = "kanoonhq/open-laws-pdfs"
+CARD = """---
+license: other
+license_name: public-domain-and-government-works
+pretty_name: Open Laws India source PDFs
+tags: [legal, india, pdf]
+---
+
+# Open Laws India: source PDFs
+
+The source PDFs behind [kanoonhq/open-laws](https://huggingface.co/datasets/kanoonhq/open-laws)'s
+State Acts, Central supplement and subordinate legislation, from the India Code mirror at
+[archive.org/details/india-central-state-acts](https://archive.org/details/india-central-state-acts)
+(Public Domain Mark), each checked against the SHA-256 it is named by.
+
+- `pdfs/{sha256[:2]}/{sha256}.pdf`: {pdfs} PDFs. A dataset row's `source_sha256` names its PDF.
+- `texts/{sha256[:2]}/{sha256}.json`: the text record extracted from each (pdftotext, or tesseract
+  OCR with its language and confidence), which the build reads.
+
+The gazette PDFs of the Central supplement's `prs` and `constitution` rows are in
+kanoonhq/open-laws under `pdfs/`.
+"""
+
+
+def mirror_pdfs(cache: Path) -> list[str]:
+    return sorted({r["sha256"] for r in map(json.loads, (cache / "pdfs.jsonl").read_text().splitlines()) if r["ok"]})
+
+
+def stage(cache: Path, shas: list[str], out: Path) -> None:
+    for sha in shas:
+        for src, dst in [(PoliteClient.body_path(cache / "http", sha), out / "pdfs" / sha[:2] / f"{sha}.pdf"),
+                         (cache / "texts" / f"{sha}.json", out / "texts" / sha[:2] / f"{sha}.json")]:
+            if src.exists() and not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                os.link(src, dst)
+    (out / "README.md").write_text(CARD.replace("{pdfs}", f"{len(shas):,}"), encoding="utf-8")
+
+
+def hub_pdfs(repo_id: str) -> dict[str, str | None]:
+    from huggingface_hub import HfApi
+    return {Path(f.path).stem: (f.lfs.sha256 if getattr(f, "lfs", None) else None)
+            for f in HfApi().list_repo_tree(repo_id, repo_type="dataset", path_in_repo="pdfs",
+                                            recursive=True, expand=True) if f.path.endswith(".pdf")}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--cache-dir", type=Path, default=ROOT / ".cache" / "mirror")
+    parser.add_argument("--stage-dir", type=Path, default=ROOT / ".cache" / "hub_mirror")
+    parser.add_argument("--repo-id", default=REPO_ID)
+    parser.add_argument("--upload", action="store_true")
+    parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--prune-local", action="store_true", help="after --verify passes")
+    args = parser.parse_args(argv)
+    shas = mirror_pdfs(args.cache_dir)
+    present = [s for s in shas if PoliteClient.body_path(args.cache_dir / "http", s).exists()]
+    print(f"{len(shas)} mirror PDFs, {len(present)} cached locally")
+    if args.upload:
+        from huggingface_hub import HfApi
+        api = HfApi()
+        api.create_repo(args.repo_id, repo_type="dataset", exist_ok=True, private=False)
+        stage(args.cache_dir, present, args.stage_dir)
+        api.upload_large_folder(repo_id=args.repo_id, repo_type="dataset", folder_path=str(args.stage_dir))
+    if args.verify or args.prune_local:
+        hub = hub_pdfs(args.repo_id)
+        missing = [s for s in shas if hub.get(s) != s]
+        print(f"Hub: {len(hub)} PDFs; {len(missing)} of {len(shas)} missing or with a different SHA-256")
+        if missing:
+            return 1
+    if args.prune_local:
+        freed = kept = 0
+        for sha in present:
+            path = args.cache_dir / "texts" / f"{sha}.json"
+            record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            if classify_text(record)["text_status"] != "extracted":
+                kept += 1
+                continue
+            body = PoliteClient.body_path(args.cache_dir / "http", sha)
+            freed += body.stat().st_size
+            body.unlink()
+        shutil.rmtree(args.stage_dir, ignore_errors=True)  # its hard links would keep the bodies on disk
+        warc = args.cache_dir / "http" / "warc"
+        for f in warc.glob("*.warc.gz"):
+            freed += f.stat().st_size
+            f.unlink()
+        print(f"pruned: kept {kept} PDFs without usable text; freed {freed / 1e9:.1f} GB")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

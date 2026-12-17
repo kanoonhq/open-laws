@@ -84,6 +84,14 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 
 ---
 
+
+## Browsing the dataset
+
+`python scripts/build_viewer.py` writes `viewer/index.html`, one self-contained page (no network needed) that browses a built `data/`: every Central and State/UT Act and the Constitution by jurisdiction, with search, filters (decade, type, source, text status) and sorting, a panel per Act with its sources and the rules and notifications made under it, and an overview of counts per jurisdiction. Open it in a browser; it is regenerated from `data/`, so it always shows the release it was built from.
+
+## Source PDFs
+
+The build reads text records only, so the PDFs are needed only to re-extract text. The `prs` and `constitution` gazette PDFs are in this dataset repo as `pdfs/{sha256}.pdf` (`scripts/push_gazette_pdfs.py`). The India Code mirror's 33,351 PDFs and their text records are backed up to [kanoonhq/open-laws-pdfs](https://huggingface.co/datasets/kanoonhq/open-laws-pdfs) as `pdfs/{sha256[:2]}/{sha256}.pdf` and `texts/{sha256[:2]}/{sha256}.json` (`scripts/push_mirror_pdfs.py`, which can then prune local copies whose text is already extracted). A row's `source_sha256` names its PDF in either place.
 ## File Structure
 
 | File | Config | Description |
