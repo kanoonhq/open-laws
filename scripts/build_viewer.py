@@ -89,6 +89,16 @@ def dataset(data: Path) -> dict:
     instruments = sorted([[ridx[r["regulator"]], r["gazette_date"] or "", r["title"] or "(untitled notification)",
                            r["instrument_type"], r["text_status"], r["pdf_url"], r["egazette_url"] or "",
                            r["source_url"]] for r in regulator_rows], key=lambda r: (r[0], r[1]), reverse=True)
+    history = [[widx[r["work_id"]], r["section_key"], r["version_number"], r["valid_from"] or "",
+                r["earliest_from"] or "", r["text_status"], r["change_summary"] or ""]
+               for r in optional_rows(data, "work_section_versions", [
+                   "work_id", "section_key", "version_number", "valid_from", "earliest_from", "text_status",
+                   "change_summary"]) if r["work_id"] in widx and (r["version_number"] > 1)]
+    commencements = [[widx[r["work_id"]], r["commencement_date"], r["provisions"][:300], r["territory"] or "",
+                      r["listing_url"]]
+                     for r in optional_rows(data, "commencement_notifications") if r["work_id"] in widx]
+    missing = [[r["act_year"], r["act_number"]] for r in optional_rows(data, "central_act_index", [
+        "act_year", "act_number", "status"]) if r["status"] == "missing"]
     texts = {}
     for t in rows(data, "subordinate_legislation_texts", ["source_sha256", "text_status", "language"]):
         texts[t["source_sha256"]] = t["text_status"]
@@ -106,7 +116,8 @@ def dataset(data: Path) -> dict:
     return {"version": manifest["version"], "built": manifest.get("generated_at") or manifest.get("timestamp", ""),
             "jurisdictions": [[j["code"], j["name"], j["type"], int(j["valid_to"] is not None)] for j in jurisdictions],
             "acts": acts, "categories": categories, "subordinate": subordinate, "amendments": amendments,
-            "constitution": constitution, "regulators": [list(r) for r in regulators], "instruments": instruments}
+            "constitution": constitution, "regulators": [list(r) for r in regulators], "instruments": instruments,
+            "history": history, "commencements": commencements, "missing": missing}
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -199,6 +210,10 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 const D = JSON.parse(document.getElementById('data').textContent);
 const J = D.jurisdictions, A = D.acts, S = D.subordinate, C = D.categories;
 const R = D.regulators, I = D.instruments, M = D.amendments, K = D.constitution;
+const H = D.history || [], CM = D.commencements || [], MISSING = D.missing || [];
+const byWork = (rows) => { const m = new Map(); rows.forEach(r => { if (!m.has(r[0])) m.set(r[0], []); m.get(r[0]).push(r); }); return m; };
+const historyByAct = byWork(H), commencementsByAct = byWork(CM);
+const TEXT_LABEL = {substituted:'new text printed', inserted:'section inserted', amended_not_reconstructed:'amended (see clauses)', omitted:'omitted', repealed:'repealed', consolidated:'reprint text'};
 // instrument fields
 const IR=0,ID8=1,IT=2,IK=3,IX=4,IP=5,IE=6,IU=7;
 const amends = new Map(), amendedBy = new Map();
@@ -382,6 +397,11 @@ function renderOverview(){
       <td class="num">${subByJ[i] ? `<a class="link" data-goto="sub" data-j="${i}">${fmt(subByJ[i])}</a>` : ''}</td>
       <td class="num">${years.length ? Math.min(...years) + '–' + Math.max(...years) : ''}</td></tr>`;
   });
+  if (MISSING.length) {
+    const years = new Map(); MISSING.forEach(([y, n]) => { if (!years.has(y)) years.set(y, []); years.get(y).push(n); });
+    h += `</tbody></table><h2 class="sec">Acts of Parliament not yet in the dataset (${fmt(MISSING.length)})</h2><p class="summary">Numbers missing below the highest Act number held for each year (from 1950). None of the sources this project can crawl has them.</p><table><thead><tr><th>Year</th><th>Act numbers missing</th></tr></thead><tbody>`;
+    for (const [y, ns] of [...years.entries()].sort((x, y) => y[0] - x[0])) h += `<tr><td class="num">${y}</td><td>${ns.join(', ')}</td></tr>`;
+  }
   h += `</tbody></table><h2 class="sec">Central works by source</h2><table><thead><tr><th>Source</th><th class="num">Works</th><th class="num">Sections</th></tr></thead><tbody>`;
   for (const src of uniq(A.filter(a => J[a[JI]][2] === 'union').map(a => a[SRC]))) {
     const acts = A.filter(a => a[SRC] === src && J[a[JI]][2] === 'union');
@@ -411,6 +431,13 @@ function showAct(i){
     for (const m of mine) h += `<div class="sub"><div class="t">${m[1] >= 0 ? `<a class="link" data-act="${m[1]}">${esc(A[m[1]][TITLE])}</a>` : esc(m[3])}</div><div class="m">${esc(m[2])}${m[1] < 0 ? ' · not in the dataset' : ''}</div></div>`; }
   if (theirs.length) { h += `<h2 class="sec">Amended or repealed by (${fmt(theirs.length)})</h2>`;
     for (const m of theirs.slice().sort((x, y) => A[y[0]][YEAR] - A[x[0]][YEAR])) h += `<div class="sub"><div class="t"><a class="link" data-act="${m[0]}">${esc(A[m[0]][TITLE])}</a></div><div class="m">${esc(m[2])} · ${esc(A[m[0]][DATE]) || A[m[0]][YEAR]}</div></div>`; }
+  const cm = commencementsByAct.get(i) || [];
+  if (cm.length) { h += `<h2 class="sec">Commencement notifications (${fmt(cm.length)})</h2>`;
+    for (const c of cm.slice().sort((x, y) => x[1] < y[1] ? -1 : 1)) h += `<div class="sub"><div class="t">In force from ${esc(c[1])}${c[3] ? ' in ' + esc(c[3]) : ''}</div><div class="m">${esc(c[2])} · ${link(c[4], 'Gazette')}</div></div>`; }
+  const hist = historyByAct.get(i) || [];
+  if (hist.length) { h += `<h2 class="sec">Section history (${fmt(hist.length)} changes)</h2><p class="summary">Dated changes to sections, from the amending Acts in this dataset. A blank date means the change came into force by a notification not in the dataset; it cannot predate the date shown as "not before".</p>`;
+    for (const v of hist.slice().sort((x, y) => (x[3] || x[4]) < (y[3] || y[4]) ? 1 : -1).slice(0, 300)) h += `<div class="sub"><div class="t">Section ${esc(v[1])} · version ${v[2]}</div><div class="m">${v[3] ? 'from ' + esc(v[3]) : 'not before ' + esc(v[4] || '?')} · ${esc(TEXT_LABEL[v[5]] || v[5])} · ${esc(v[6])}</div></div>`;
+    if (hist.length > 300) h += `<p class="summary">Latest 300 shown.</p>`; }
   if (a[TYPE] === 'constitution' && K.length) {
     const byN = new Map(); K.forEach(k => { if (!byN.has(k[0])) byN.set(k[0], []); byN.get(k[0]).push(k); });
     h += `<h2 class="sec">Amendment history (${fmt(byN.size)} amendments, ${fmt(K.length)} footnotes)</h2>`;
