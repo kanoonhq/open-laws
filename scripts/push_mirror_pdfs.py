@@ -12,7 +12,8 @@ dataset repo of its own:
 
 The files are hard-linked into a staging folder (no copy) and sent with
 upload_large_folder, which resumes after an interruption. --verify lists the
-repo and checks every PDF is there with the SHA-256 it is named by.
+repo and checks every PDF is there with the SHA-256 it is named by (for a PDF
+stored as a plain git blob, not LFS, its blob id against the local body's).
 
 --prune-local then deletes local PDF bodies the Hub has verified and whose
 text is usable (text_status extracted), keeping the rest for future OCR, and
@@ -24,6 +25,7 @@ Needs a Hugging Face write token for the repo's owner (`hf auth login`).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -72,11 +74,26 @@ def stage(cache: Path, shas: list[str], out: Path) -> None:
     (out / "README.md").write_text(CARD.replace("{pdfs}", f"{len(shas):,}"), encoding="utf-8")
 
 
-def hub_pdfs(repo_id: str) -> dict[str, str | None]:
+def hub_pdfs(repo_id: str) -> dict[str, tuple[str, str]]:
+    """Each Hub PDF's name -> ("lfs", its SHA-256) or, stored as a plain git blob, ("blob", its blob id)."""
     from huggingface_hub import HfApi
-    return {Path(f.path).stem: (f.lfs.sha256 if getattr(f, "lfs", None) else None)
+    return {Path(f.path).stem: (("lfs", f.lfs.sha256) if getattr(f, "lfs", None) else ("blob", f.blob_id))
             for f in HfApi().list_repo_tree(repo_id, repo_type="dataset", path_in_repo="pdfs",
                                             recursive=True, expand=True) if f.path.endswith(".pdf")}
+
+
+def git_blob_id(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def on_hub(sha: str, entry: tuple[str, str] | None, body: Path) -> bool:
+    """The Hub copy is this PDF: its LFS SHA-256 is the name, or its git blob id is the local body's."""
+    if entry is None:
+        return False
+    kind, digest = entry
+    if kind == "lfs":
+        return digest == sha
+    return body.exists() and digest == git_blob_id(body.read_bytes())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -99,7 +116,8 @@ def main(argv: list[str] | None = None) -> int:
         api.upload_large_folder(repo_id=args.repo_id, repo_type="dataset", folder_path=str(args.stage_dir))
     if args.verify or args.prune_local:
         hub = hub_pdfs(args.repo_id)
-        missing = [s for s in shas if hub.get(s) != s]
+        missing = [s for s in shas
+                   if not on_hub(s, hub.get(s), PoliteClient.body_path(args.cache_dir / "http", s))]
         print(f"Hub: {len(hub)} PDFs; {len(missing)} of {len(shas)} missing or with a different SHA-256")
         if missing:
             return 1
