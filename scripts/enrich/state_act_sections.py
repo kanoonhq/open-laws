@@ -24,6 +24,7 @@ import pyarrow as pa
 
 from enrich import MIRROR_TEXTS, V040, Coverage, DerivedTable, Row, Rows, counts, group_by
 from enrich import segment as segmenter
+from enrich import state_gazette
 from enrich import state_acts as state_acts_stage
 
 FILE = "indian_state_act_sections.parquet"
@@ -58,7 +59,16 @@ def document_sections(tables: Mapping[str, Rows], documents: Rows) -> Rows:
     """The section rows of every document with extracted text."""
     texts = {t["sha256"]: t["text"] for t in tables[MIRROR_TEXTS]}
     return [row for d in documents if d["text_status"] == "extracted"
-            for row in section_rows(d, texts[d["source_sha256"]])]
+            for row in section_rows(d, document_text(d, texts[d["source_sha256"]]))]
+
+
+def document_text(document: Row, text: str) -> str:
+    """A State Gazette document's own Act's part of the gazette text (several
+    Acts may share one gazette); any other document's whole text."""
+    if document["dspace_item"] is not None or document["jurisdiction"] == "IN-CENTRAL":  # India Code or Central
+        return text
+    _, _, year, number = document["work_id"].split("/")[:4]
+    return state_gazette.act_text(text, year, number)
 
 
 def segmented_share(documents: dict[str, bool]) -> Coverage:

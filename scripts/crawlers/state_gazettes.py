@@ -13,21 +13,27 @@ Steps, resumable (the client caches every response):
      Parliamentary Affairs department or an Act number (the departments that
      publish Acts), or whose subject or title names an Act;
   2. each candidate's metadata and archive.org's OCR text ({name}_djvu.txt),
-     classified by enrich/state_gazette.py (candidates.jsonl records each);
-  3. for each candidate classified as an Act, the original PDF, checked
-     against archive.org's SHA-1, and its text record (texts/{sha256}.json,
-     with OCR in the detected script as scripts/extract_mirror_texts.py does).
-     The build parses the Act from that text, not from archive.org's.
+     or, for an item without one, the text extracted (or OCR'd) here from its
+     PDF (scans/{sha256}.json), classified by enrich/state_gazette.parse_all
+     (candidates.jsonl records each);
+  3. for each candidate publishing one or more enacted Acts, the original
+     PDF, checked against archive.org's SHA-1, and its text record
+     (texts/{sha256}.json, with OCR in the detected script as
+     scripts/extract_mirror_texts.py does). The build parses the Acts from
+     that text, not from archive.org's, one work per Act.
 
 Output in --cache-dir (default .cache/state_gazettes):
   http/              the client's cache and WARC files
   candidates.jsonl   one line per candidate: identifier, series, jurisdiction,
                      date, subject, kind (act, not_an_act, multiple,
-                     no_number, no_text), number and year when an act
-  acts.jsonl         one line per Act: jurisdiction, identifier, date, title
+                     no_number, no_text, error), acts (how many), number and
+                     year (the first) when an act, text_from pdf when read
+                     from the PDF
+  acts.jsonl         one line per gazette of Acts: jurisdiction, identifier, date, title
                      (the subject), source (state_gazette), pdf_url,
                      listing_url, sha256, retrieved_at (or ok false + error)
-  texts/{sha256}.json
+  texts/{sha256}.json  the text records of those gazettes
+  scans/{sha256}.json  the text records of gazettes read from their PDF
 
 Usage:
   python scripts/crawlers/state_gazettes.py [--since 2024-01-01] [--since-file since.json] [--limit N]
@@ -167,41 +173,68 @@ def main(argv: list[str] | None = None) -> int:
     texts.mkdir(parents=True, exist_ok=True)
     pdf_extractor, engine = extractor.extractor_version(), extractor.ocr_engine()
 
+    scans = args.cache_dir / "scans"  # text records of gazettes archive.org has no OCR text for
+    scans.mkdir(parents=True, exist_ok=True)
+
+    def text_record(body: Path, sha256: str) -> dict:
+        record = extractor.extract(body, sha256, pdf_extractor)
+        if extractor.needs_ocr(record):
+            record = extractor.with_ocr(body, record, engine)
+        if extractor.needs_script_ocr(record):
+            record = extractor.with_script_ocr(body, record, engine)
+        return record
+
+    def fetch_pdf(item: dict, pdf: tuple[str, str] | None) -> tuple[str, Path, str, str]:
+        if pdf is None:
+            raise RetryExhausted("no original PDF in the item")
+        fetched = download(client, item["identifier"], pdf[0])
+        if pdf[1] and hashlib.sha1(fetched[1].read_bytes()).hexdigest() != pdf[1]:
+            raise RetryExhausted(f"SHA-1 mismatch: archive.org lists {pdf[1]}")
+        return fetched
+
+    def verdict(text: str) -> dict:
+        found = state_gazette.parse_all(text)
+        if not found:
+            return {"kind": state_gazette.parse(text)["kind"]}
+        return {"kind": "act", "acts": len(found), "number": found[0]["number"], "year": found[0]["year"]}
+
     def process(item: dict) -> tuple[dict, dict | None]:
-        """(candidate line, Act line or None) of one candidate."""
-        entry = None
+        """(candidate line, Act line or None) of one candidate: a gazette is
+        read from archive.org's OCR text, or, when the item has none, from its
+        PDF (extracted, or OCR'd, here); its PDF is kept when it publishes an
+        enacted Act (enrich/state_gazette.parse_all)."""
+        entry = line = None
         try:
             meta = client.get(f"https://archive.org/metadata/{item['identifier']}")
             metadata = json.loads(meta.body) if meta.status == 200 else {}
-            djvu = original(metadata, "_djvu.txt")
-            if djvu is None:
+            djvu, pdf = original(metadata, "_djvu.txt"), original(metadata, ".pdf")
+            if djvu is None and pdf is None:
                 return {**item, "kind": "no_text"}, None
-            _, body, _, _ = download(client, item["identifier"], djvu[0])
-            verdict = state_gazette.parse(body.read_text(encoding="utf-8", errors="replace"))
-            line = {**item, **{k: verdict[k] for k in ("kind", "number", "year") if k in verdict}}
-            if verdict["kind"] != "act":
+            record = None
+            if djvu is not None:
+                _, body, _, _ = download(client, item["identifier"], djvu[0])
+                line = {**item, **verdict(body.read_text(encoding="utf-8", errors="replace"))}
+            else:
+                url, body, sha256, retrieved = fetch_pdf(item, pdf)
+                scan = scans / f"{sha256}.json"
+                record = json.loads(scan.read_text(encoding="utf-8")) if scan.exists() else text_record(body, sha256)
+                if not scan.exists():
+                    extractor.write_json(scan, record)
+                line = {**item, "text_from": "pdf", **verdict(record.get("text") or "")}
+            if line["kind"] != "act":
                 return line, None
             entry = {"jurisdiction": item["jurisdiction"], "identifier": item["identifier"], "date": item["date"],
                      "title": item["subject"], "source": "state_gazette",
                      "listing_url": f"https://archive.org/details/{item['identifier']}"}
-            pdf = original(metadata, ".pdf")
-            if pdf is None:
-                raise RetryExhausted("no original PDF in the item")
-            url, body, sha256, retrieved = download(client, item["identifier"], pdf[0])
-            if hashlib.sha1(body.read_bytes()).hexdigest() != pdf[1]:
-                raise RetryExhausted(f"SHA-1 mismatch: archive.org lists {pdf[1]}")
+            if record is None:
+                url, body, sha256, retrieved = fetch_pdf(item, pdf)
         except (RetryExhausted, RobotsDisallowed, MirrorError, ValueError) as exc:
             if entry is not None:
                 return line, {**entry, "ok": False, "error": str(exc)}
-            return {**item, "kind": "no_text", "error": str(exc)}, None
+            return {**(line or item), "kind": "error", "error": str(exc)}, None
         path = texts / f"{sha256}.json"
         if not path.exists():
-            record = extractor.extract(body, sha256, pdf_extractor)
-            if extractor.needs_ocr(record):
-                record = extractor.with_ocr(body, record, engine)
-            if extractor.needs_script_ocr(record):
-                record = extractor.with_script_ocr(body, record, engine)
-            extractor.write_json(path, record)
+            extractor.write_json(path, record or text_record(body, sha256))
         return line, {**entry, "pdf_url": url, "ok": True, "sha256": sha256, "retrieved_at": retrieved}
 
     classified, acts = [], []
@@ -210,14 +243,14 @@ def main(argv: list[str] | None = None) -> int:
             classified.append(line)
             if act is not None:
                 acts.append(act)
-    failed = sum(not a["ok"] for a in acts)
+    failed = sum(not a["ok"] for a in acts) + sum(c["kind"] == "error" for c in classified)
     for name, lines in (("candidates.jsonl", classified), ("acts.jsonl", acts)):
         (args.cache_dir / name).write_text(
             "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines), encoding="utf-8")
     kinds: dict[str, int] = {}
     for c in classified:
         kinds[c["kind"]] = kinds.get(c["kind"], 0) + 1
-    print(f"{len(found)} candidates since {args.since}: {kinds}; {len(acts) - failed} Acts fetched, {failed} failed.")
+    print(f"{len(found)} candidates since {args.since}: {kinds}; {sum(a["ok"] for a in acts)} gazettes of Acts fetched, {failed} failed.")
     return 1 if failed else 0
 
 

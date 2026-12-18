@@ -160,6 +160,8 @@ def document_rows(tables: Mapping[str, Rows], works: list[tuple[str, str, Rows]]
         ids = unique_ids(f"{work_id}/doc/{1 if item is None else item}" for item, _ in documents)
         for document_id, ((item, sha), same) in zip(ids, documents.items(), strict=True):
             text = texts[sha]
+            if span := same[0].get("text_span"):  # one of the Acts of a multi-Act State Gazette
+                text = {**text, "text": (text.get("text") or "")[span[0]:span[1]]}
             classified = classify_text(text)
             rows.append({
                 "document_id": document_id, "work_id": work_id, "jurisdiction": code, "dspace_item": item,

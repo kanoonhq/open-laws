@@ -171,9 +171,10 @@ def gazette_groups(tables: Mapping[str, Rows], mirror_keys: Iterable[tuple[str, 
                    ) -> dict[tuple[str, str, str, str], Rows]:
     """The State Acts of the State Gazettes (v0.9.0) the mirror lacks, one
     record each: the Act parsed from the gazette PDF's own text
-    (enrich/state_gazette.py). A gazette that is not one enacted Act is left
-    out; an Act gazetted twice keeps its earliest gazette (then the lowest
-    SHA-256)."""
+    (enrich/state_gazette.py). A gazette of several Acts gives each its own
+    record, with text_span its part of the gazette text; a gazette that
+    publishes no enacted Act is left out; an Act gazetted twice keeps its
+    earliest gazette (then the lowest SHA-256)."""
     lines = sorted((r for r in tables.get(GAZETTE_RECORDS, []) if r["source"] == GAZETTE_SOURCE),
                    key=lambda r: (r["date"], r["sha256"]))
     if not lines:
@@ -183,19 +184,21 @@ def gazette_groups(tables: Mapping[str, Rows], mirror_keys: Iterable[tuple[str, 
     seen = {same_work(k) for k in mirror_keys}
     groups: dict[tuple[str, str, str, str], Rows] = {}
     for line in lines:
-        act = state_gazette.parse(texts.get(line["sha256"], ""))
-        if act["kind"] != "act":
-            continue
-        key = (line["jurisdiction"], "act", act["year"], act["number"])
-        if same_work(key) in seen:
-            continue
-        seen.add(same_work(key))
-        metadata = {"Short Title": act["title"] or line["title"], "Act Year": act["year"], "Act Number": act["number"],
-                    "Enactment Date": act["enacted"], "Location": names[line["jurisdiction"]], "Type": "STATE",
-                    "Source": GAZETTE_SOURCE}
-        groups[key] = [{"id": f"{GAZETTE_SOURCE}:{line['sha256'][:16]}", "source": GAZETTE_SOURCE,
-                        "metadata": metadata, "gcs_link": f"pdfs/{line['sha256']}.pdf", "pdf_url": line["pdf_url"],
-                        "source_url": line["listing_url"], "other_links": []}]
+        text = texts.get(line["sha256"], "")
+        for act in state_gazette.parse_all(text):
+            key = (line["jurisdiction"], "act", act["year"], act["number"])
+            if same_work(key) in seen:
+                continue
+            seen.add(same_work(key))
+            whole = (act["start"], act["end"]) == (0, len(text))
+            metadata = {"Short Title": act["title"] or line["title"], "Act Year": act["year"],
+                        "Act Number": act["number"], "Enactment Date": act["enacted"],
+                        "Location": names[line["jurisdiction"]], "Type": "STATE", "Source": GAZETTE_SOURCE}
+            record_id = f"{GAZETTE_SOURCE}:{line['sha256'][:16]}" + ("" if whole else f":{act['start']}")
+            groups[key] = [{"id": record_id, "source": GAZETTE_SOURCE, "metadata": metadata,
+                            "gcs_link": f"pdfs/{line['sha256']}.pdf", "pdf_url": line["pdf_url"],
+                            "source_url": line["listing_url"], "other_links": [],
+                            "text_span": None if whole else [act["start"], act["end"]]}]
     return groups
 
 

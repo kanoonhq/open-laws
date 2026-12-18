@@ -77,3 +77,54 @@ def test_kannada_ocr_of_the_act_number_and_a_quote_after_the_day() -> None:
             " the Sarvajna Kshetra Development Authority (Amendment) Act, 2025.")
     got = sg.parse(text)
     assert (got["kind"], got["number"], got["year"], got["enacted"]) == ("act", "50", "2025", "2025-09-09")
+
+
+HARYANA_TWO = ("The following Act of the Legislature of the State of Haryana received the assent of the Governor of "
+               "Haryana on the 8th September, 2015 and is hereby published for general information:- HARYANA ACT NO . 13"
+               " OF 2015 THE HARYANA LOKAYUKTA (AMENDMENT) ACT, 2015 AN ACT further to amend the Haryana Lokayukta Act,"
+               " 2002 (Haryana Act No. 1 of 2003).\n1. This Act may be called the Haryana Lokayukta (Amendment) Act, "
+               "2015.\n2. In section 3 of the principal Act, for the word \"five\", the word \"six\" shall be "
+               "substituted.\nThe following Act of the Legislature of the State of Haryana received the assent of the "
+               "Governor of Haryana on the 21st December, 2015 and is hereby published for general information:- "
+               "HARYANA ACT NO. 1 OF 2016 THE HARYANA MUNICIPAL (AMENDMENT) ACT, 2015 AN ACT further to amend.\n1. This "
+               "Act may be called the Haryana Municipal (Amendment) Act, 2015.\n2. Section 9 shall be omitted.")
+REPUBLISHED = ("LAW DEPARTMENT NOTIFICATION The following Act of Parliament published in the Gazette of India, "
+               "Extraordinary is hereby republished for general information. The Bill as passed by the Houses of "
+               "Parliament received the assent of the President on the 18th day of September, 2013. THE PROHIBITION OF "
+               "EMPLOYMENT AS MANUAL SCAVENGERS ACT, 2013 (No. 25 of 2013) 1. This Act may be called the Prohibition of "
+               "Employment as Manual Scavengers Act, 2013.")
+SIKKIM = ("LEGISLATIVE AND PARLIAMENTARY AFFAIRS DEPARTMENT NOTIFICATION The following Act of the Sikkim Legislative "
+          "Assembly having received the assent of the Governor on 7th day of September, 2005 is hereby published for "
+          "general information:- THE SIKKIM GAMES (AMENDMENT) ACT, 2005 (Act: No. 13 of 2005) AN ACT to amend ... 1. "
+          "This Act may be called the Sikkim Games (Amendment) Act, 2005.")
+
+
+def test_a_gazette_of_several_acts_gives_each_act_and_its_own_text() -> None:
+    acts = state_gazette.parse_all(HARYANA_TWO)
+    assert [(a["number"], a["year"], a["enacted"]) for a in acts] == [("13", "2015", "2015-09-08"),
+                                                                      ("1", "2016", "2015-12-21")]
+    first, second = (HARYANA_TWO[a["start"]:a["end"]] for a in acts)
+    assert "Lokayukta" in first and "Municipal" not in first
+    assert second.startswith("The following Act") and "Section 9 shall be omitted" in second
+    assert state_gazette.act_text(HARYANA_TWO, "2016", "1") == second
+    assert state_gazette.act_text(HARYANA, "2025", "10") == HARYANA  # a gazette of one Act: all of it
+
+
+def test_republished_acts_of_parliament_are_not_state_acts_but_parliamentary_affairs_is_no_bar() -> None:
+    assert state_gazette.parse(REPUBLISHED)["kind"] == "not_an_act"
+    assert state_gazette.parse_all(REPUBLISHED) == []
+    got = state_gazette.parse(SIKKIM)  # "Act: No. 13" read; the department's name is not a republication
+    assert (got["kind"], got["number"], got["year"]) == ("act", "13", "2005")
+
+
+def test_each_act_of_a_multi_act_gazette_is_a_work_with_its_text_span() -> None:
+    line = {"source": "state_gazette", "jurisdiction": "IN-HR", "sha256": "d" * 64, "date": "2016-01-04",
+            "title": "subject", "pdf_url": "https://archive.org/download/x/d.pdf",
+            "listing_url": "https://archive.org/details/x"}
+    tables = {GAZETTE_RECORDS: [line], MIRROR_TEXTS: [{"sha256": "d" * 64, "text": HARYANA_TWO}],
+              jurisdictions_stage.FILE: [{"code": "IN-HR", "name": "Haryana"}]}
+    groups = gazette_groups(tables, [])
+    assert sorted(groups) == [("IN-HR", "act", "2015", "13"), ("IN-HR", "act", "2016", "1")]
+    spans = [groups[k][0]["text_span"] for k in sorted(groups)]
+    assert spans[0][0] == 0 and spans[0][1] == spans[1][0] and spans[1][1] == len(HARYANA_TWO)
+    assert len({groups[k][0]["id"] for k in groups}) == 2
