@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StateActAmendment",
+  "description": "One (amending State Act, Act it amends, repeals or validates) pair, from the State Acts' titles and long titles",
+  "type": "object",
+  "required": [
+    "id", "jurisdiction", "amending_work_id", "amending_title", "amending_year", "amending_enactment_date", "operation",
+    "amended_citation", "amended_year", "amended_work_id", "amended_act_id", "resolved_by"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^in-[a-z]{2}/[a-z]+/[0-9]+/[0-9a-z]+:am:[0-9]+$", "description": "{amending work_id}:am:{n}"},
+    "jurisdiction": {"type": "string", "pattern": "^IN-[A-Z]+$"},
+    "amending_work_id": {"type": "string", "description": "work_id in indian_state_acts"},
+    "amending_title": {"type": "string"},
+    "amending_year": {"type": "integer"},
+    "amending_enactment_date": {"type": ["string", "null"], "format": "date"},
+    "operation": {"type": "string", "enum": ["amendment", "repeal", "validation"]},
+    "amended_citation": {"type": "string", "minLength": 1, "description": "The Act as cited: 'X Act, YYYY' from the long title, or 'X Act' from the title"},
+    "amended_year": {"type": ["integer", "null"], "description": "The cited year; null when cited by title alone"},
+    "amended_work_id": {"type": ["string", "null"], "description": "The amended State work, when resolved in the amending Act's jurisdiction"},
+    "amended_act_id": {"type": ["string", "null"], "pattern": "^A[0-9]{4}-[0-9]+$", "description": "The amended Central Act (indian_central_acts), for a State amendment of a Central Act"},
+    "resolved_by": {"type": ["string", "null"], "enum": ["long_title", "title", null], "description": "Where the citation came from, when resolved; null when unresolved"}
+  }
+}

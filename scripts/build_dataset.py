@@ -39,6 +39,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from crawlers.mirror import META_FILES, is_state
 from enrich import BUILD_INFO, GAZETTE_RECORDS, MIRROR_RECORDS, MIRROR_TEXTS, Coverage, Rows
+from enrich.regulator_instruments import REGULATOR_ITEMS, REGULATOR_TEXTS
 from enrich import acts as acts_stage
 from enrich import footnotes as footnotes_stage
 from enrich import mappings as mappings_stage
@@ -111,20 +112,38 @@ def read_mirror(mirror_dir: Path) -> dict[str, Rows]:
     return {MIRROR_RECORDS: records, MIRROR_TEXTS: texts}
 
 
-DEFAULT_GAZETTE_DIRS = [ROOT / ".cache" / "prs", ROOT / ".cache" / "constitution"]
+DEFAULT_GAZETTE_DIRS = [ROOT / ".cache" / name for name in ("prs", "egazette", "constitution", "state_gazettes")]
 
 def read_gazette(gazette_dirs: list[Path]) -> dict[str, Rows]:
     """The ok lines of each dir's acts.jsonl and its text records
     (texts/{sha256}.json), each in sha256 order. Missing inputs fail the build."""
     if missing := [str(p) for d in gazette_dirs for p in (d / "acts.jsonl", d / "texts") if not p.exists()]:
-        raise SystemExit(f"Missing gazette inputs {missing}: fetch them with scripts/crawlers/prs.py "
-                         "and scripts/crawlers/constitution.py")
+        raise SystemExit(f"Missing gazette inputs {missing}: fetch them with scripts/crawlers/prs.py, "
+                         "scripts/crawlers/egazette.py, scripts/crawlers/constitution.py and "
+                         "scripts/crawlers/state_gazettes.py")
     lines = [json.loads(line) for d in gazette_dirs
              for line in (d / "acts.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     records = sorted((r for r in lines if r.get("ok")), key=lambda r: (r["sha256"], r["pdf_url"]))
     texts = [json.loads(path.read_text(encoding="utf-8"))
              for d in gazette_dirs for path in sorted((d / "texts").glob("*.json"))]
     return {GAZETTE_RECORDS: records, "gazette_texts": texts}
+
+
+DEFAULT_REGULATORS_DIR = ROOT / ".cache" / "regulators"
+
+
+def read_regulators(regulators_dir: Path) -> dict[str, Rows]:
+    """The ok lines of items.jsonl (scripts/crawlers/regulators.py) and their
+    text records. A missing dir gives an empty regulator_instruments table."""
+    if not (regulators_dir / "items.jsonl").exists():
+        return {REGULATOR_ITEMS: [], REGULATOR_TEXTS: []}
+    lines = [json.loads(line) for line in (regulators_dir / "items.jsonl").read_text(encoding="utf-8").splitlines()
+             if line.strip()]
+    items = [r for r in lines if r.get("ok")]
+    shas = {r["sha256"] for r in items}
+    texts = [json.loads(path.read_text(encoding="utf-8")) for path in sorted((regulators_dir / "texts").glob("*.json"))
+             if path.stem in shas]
+    return {REGULATOR_ITEMS: items, REGULATOR_TEXTS: texts}
 
 
 def mirror_census(records: Rows) -> dict[str, int]:
@@ -144,6 +163,7 @@ def run_stages(inputs: dict[str, Rows], timestamp: str) -> tuple[dict[str, Rows]
     tables = {ACTS: acts, SECTIONS: inputs[SECTIONS], FOOTNOTES: footnotes, MAPPINGS: mappings,
               BUILD_INFO: [{"export_timestamp": timestamp, "version": VERSION}],
               MIRROR_RECORDS: inputs[MIRROR_RECORDS], GAZETTE_RECORDS: inputs[GAZETTE_RECORDS],
+              REGULATOR_ITEMS: inputs.get(REGULATOR_ITEMS, []), REGULATOR_TEXTS: inputs.get(REGULATOR_TEXTS, []),
               MIRROR_TEXTS: sorted({t["sha256"]: t for t in [*inputs[MIRROR_TEXTS], *inputs["gazette_texts"]]}.values(),
                                    key=lambda t: t["sha256"])}
     stage_coverages = [acts_cov, fn_cov, map_cov]
@@ -232,12 +252,14 @@ def build_manifest(tables: dict[str, Rows], coverage: Coverage, output_dir: Path
 
 
 def build(input_dir: Path, output_dir: Path, timestamp: str, mirror_dir: Path,
-          max_file_bytes: int = MAX_FILE_BYTES, gazette_dirs: list[Path] | None = None) -> dict[str, Any]:
+          max_file_bytes: int = MAX_FILE_BYTES, gazette_dirs: list[Path] | None = None,
+          regulators_dir: Path = DEFAULT_REGULATORS_DIR) -> dict[str, Any]:
     """Build every output file into output_dir; returns the manifest."""
     if input_dir.resolve() == output_dir.resolve():
         raise ValueError("--output-dir must differ from --input-dir (inputs are frozen)")
     gazette = read_gazette(gazette_dirs if gazette_dirs is not None else DEFAULT_GAZETTE_DIRS)
-    tables, coverage = run_stages({**read_inputs(input_dir), **read_mirror(mirror_dir), **gazette}, timestamp)
+    tables, coverage = run_stages({**read_inputs(input_dir), **read_mirror(mirror_dir), **gazette,
+                                   **read_regulators(regulators_dir)}, timestamp)
     output_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, int] = {}
     for name in OUTPUT_SCHEMAS:
@@ -269,8 +291,11 @@ def main() -> int:
     parser.add_argument("--mirror-dir", type=Path, default=ROOT / ".cache" / "mirror",
                         help="India Code mirror: meta/*.jsonl and texts/{sha256}.json (required)")
     parser.add_argument("--gazette-dir", type=Path, action="append", dest="gazette_dirs",
-                        help="acts.jsonl + texts/ of Central Acts from outside the mirror (repeatable; "
-                             "default .cache/prs and .cache/constitution)")
+                        help="acts.jsonl + texts/ of Acts from outside the mirror (repeatable; default "
+                             ".cache/prs, .cache/egazette, .cache/constitution and .cache/state_gazettes)")
+    parser.add_argument("--regulators-dir", type=Path, default=DEFAULT_REGULATORS_DIR,
+                        help="items.jsonl + texts/ of regulators' gazetted instruments (default .cache/regulators; "
+                             "missing: an empty regulator_instruments table)")
     parser.add_argument("--timestamp", help="ISO 8601 export_timestamp (fixes the output bytes)")
     parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES,
                         help="partition a partitionable table whose file exceeds this size (default 50 MB)")
@@ -278,7 +303,7 @@ def main() -> int:
     timestamp = args.timestamp or default_timestamp(args.input_dir)
     datetime.fromisoformat(timestamp)  # reject a malformed --timestamp early
     manifest = build(args.input_dir, args.output_dir, timestamp, args.mirror_dir, args.max_file_bytes,
-                     args.gazette_dirs)
+                     args.gazette_dirs, args.regulators_dir)
     print(f"✅ Built {VERSION} into {args.output_dir}: {manifest['total_acts']:,} Acts, "
           f"{manifest['total_sections']:,} sections, {manifest['total_footnotes']:,} footnotes, "
           f"{manifest['total_mappings']:,} mappings")

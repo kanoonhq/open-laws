@@ -261,3 +261,27 @@ def test_ocr_text_is_classified_as_tesseract_ocr_with_its_engine_as_extractor() 
     assert classify_text(record)["text_status"] == "extracted"
     assert extractor_of(record) == "tesseract 5.5.4 (eng, 300 dpi)"
     assert extractor_of({**record, "ocr": {**record["ocr"], "used": False}}) == "pdftotext 26.11.0"
+
+
+def test_a_script_found_before_its_language_had_a_model_is_retried() -> None:
+    record = {"text": "", "ocr": {"lang": "eng", "used": False, "confidence": 30.0, "script": "Kannada"}}
+    assert extract_mirror_texts.needs_script_ocr(record)
+    unknown = {**record, "ocr": {**record["ocr"], "script": "Cyrillic"}}
+    assert not extract_mirror_texts.needs_script_ocr(unknown)
+
+
+def test_a_legacy_font_text_layer_needs_ocr_once() -> None:
+    legacy = {"text": "ÁÍÚ ÇÈé àüö " * 40}
+    assert extract_mirror_texts.needs_legacy_ocr(legacy)
+    assert not extract_mirror_texts.needs_legacy_ocr({**legacy, "ocr": {"lang": "hin+eng", "used": False}})
+    assert not extract_mirror_texts.needs_legacy_ocr({"text": "The Act " * 60})
+    assert not extract_mirror_texts.needs_legacy_ocr({"text": "अधिनियम ÁÍÚ ÇÈé " * 40})
+
+
+def test_each_indic_script_and_urdu_gives_its_language() -> None:
+    from enrich.state_act_documents import classify_text
+    samples = {"ಕರ್ನಾಟಕ ಅಧಿನಿಯಮ ": "kn", "കേരള നിയമം ": "ml", "قانون جموں و کشمیر ": "ur",
+               "தமிழ்நாடு சட்டம் ": "ta", "অসম আইন ": "bn", "The Act ": "en"}
+    for text, language in samples.items():
+        assert classify_text({"text": text * 60})["language"] == language
+    assert classify_text({"text": "ಕರ್ನಾಟಕ ಅಧಿನಿಯಮ The Act of the State " * 30})["language"] == "mixed"

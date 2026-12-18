@@ -8,7 +8,13 @@ grouping of mirror records into works that the documents stage
   Number): India Code numbers Acts, Ordinances, Regulations and Rules in
   separate series, so e.g. Ordinance V and Act V of one year are two works.
   doc_type comes from each record's own title; work_id is
-  in-{code}/{doc_type}/{year}/{number}.
+  in-{code}/{doc_type}/{year}/{number}. A truncated Act Year ("18" for 2018)
+  listed in curated/state_act_years.csv is replaced before grouping.
+- v0.9.0: State Acts after the mirror come from the State Gazettes
+  (tables[GAZETTE_RECORDS] lines with source state_gazette): each gazette's
+  own text gives the Act's number, year, short title and assent date
+  (enrich/state_gazette.py); its jurisdiction is the gazette series'
+  (curated/state_gazettes.csv). A work the mirror has is not added again.
 - A work's fields come from its lowest-numbered DSpace item. A record with no
   PDF yields a work with zero documents, whose text_status is no_document.
 
@@ -22,13 +28,15 @@ metadata) have no Type and are skipped.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import pyarrow as pa
 from crawlers.mirror import is_state, mirror_url, pdf_sha256
 
-from enrich import CURATED_DIR, MIRROR_RECORDS, V040, Coverage, DerivedTable, Row, Rows, counts, group_by
+from enrich import (CURATED_DIR, GAZETTE_RECORDS, MIRROR_RECORDS, MIRROR_TEXTS, V040, Coverage, DerivedTable, Row,
+                    Rows, counts, group_by)
+from enrich import state_gazette
 from enrich import jurisdictions as jurisdictions_stage
 from enrich.dates import calendar_date, iso_date
 
@@ -36,6 +44,9 @@ FILE = "indian_state_acts.parquet"
 # The documents table (enrich/state_act_documents.py), built before this one.
 DOCUMENTS_FILE = "indian_state_act_documents.parquet"
 LOCATIONS_CSV = "state_locations.csv"
+YEARS_CSV = "state_act_years.csv"
+MIRROR_SOURCE = "india_code_mirror"
+GAZETTE_SOURCE = "state_gazette"  # tables[GAZETTE_RECORDS] lines of scripts/crawlers/state_gazettes.py
 HANDLE_URL = "https://www.indiacode.nic.in/handle/123456789/{item}"
 DSPACE_ITEM = re.compile(r"/bitstream/123456789/(\d+)/")
 # The last kind word of a title names its doc_type ("... (Regulation) Act" is an Act,
@@ -50,7 +61,7 @@ STRING, INT32, BOOL = pa.string(), pa.int32(), pa.bool_()
 PROVENANCE = [("source_url", STRING), ("pdf_url", STRING), ("mirror_url", STRING), ("source_sha256", STRING)]
 SCHEMA = pa.schema([
     ("work_id", STRING), ("jurisdiction", STRING), ("enacting_jurisdiction", STRING), ("location", STRING),
-    ("doc_type", STRING), ("act_year", INT32), ("act_number", STRING), ("title", STRING),
+    ("source", STRING), ("doc_type", STRING), ("act_year", INT32), ("act_number", STRING), ("title", STRING),
     ("long_title", STRING), ("department", STRING), ("enactment_date", STRING), ("enforcement_date", STRING),
     ("document_count", INT32), ("text_status", STRING), ("section_count", INT32), *PROVENANCE,
 ])
@@ -114,6 +125,25 @@ def dspace_item(record: Row) -> int | None:
     return int(match[1])
 
 
+def load_year_fixes(curated_dir: Path = CURATED_DIR) -> dict[str, str]:
+    """work_id under the printed (truncated) Act Year -> the Act's year, from curated/state_act_years.csv."""
+    _, rows = jurisdictions_stage.read_curated(curated_dir / YEARS_CSV)
+    if bad := [r["work_id"] for r in rows if not 1600 <= int(r["act_year"]) <= 2100]:
+        raise ValueError(f"{YEARS_CSV}: implausible act_year for {bad}")
+    return {r["work_id"]: r["act_year"] for r in rows}
+
+
+def work_id_of(code: str, kind: str, year: str, number: str) -> str:
+    return f"in-{code.removeprefix('IN-')}/{kind}/{int(year)}/{number.lstrip('0') or '0'}".lower()
+
+
+def with_fixed_year(record: Row, code: str, fixes: Mapping[str, str]) -> Row:
+    """The record with its Act Year corrected when curated/state_act_years.csv lists its work."""
+    m = record["metadata"]
+    fixed = fixes.get(work_id_of(code, doc_type(m["Short Title"]), m["Act Year"], m["Act Number"]))
+    return {**record, "metadata": {**m, "Act Year": fixed}} if fixed else record
+
+
 def state_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
     """(work_id, jurisdiction, records) per work, in work_id order; the records
     are sorted with the work's lowest-numbered DSpace item first and records
@@ -122,12 +152,51 @@ def state_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
     records = [r for r in tables[MIRROR_RECORDS] if r["metadata"] and is_state(r)]
     if unmapped := sorted({r["metadata"]["Location"] for r in records} - locations.keys()):
         raise ValueError(f"mirror Locations missing from curated/{LOCATIONS_CSV}: {unmapped}")
+    fixes = load_year_fixes()
     groups: dict[tuple[str, str, str, str], Rows] = {}
     for r in records:
+        r = with_fixed_year(r, locations[r["metadata"]["Location"]][0], fixes)
         m = r["metadata"]
         key = (locations[m["Location"]][0], doc_type(m["Short Title"]), m["Act Year"], m["Act Number"])
         groups.setdefault(key, []).append(r)
-    return grouped_works(groups)
+    return grouped_works({**groups, **gazette_groups(tables, groups.keys())})
+
+
+def same_work(key: tuple[str, str, str, str]) -> tuple[str, str, int, str]:
+    """A work key as its work_id sees it: the mirror zero-pads some numbers ("07")."""
+    return key[0], key[1], int(key[2]), key[3].lstrip("0") or "0"
+
+
+def gazette_groups(tables: Mapping[str, Rows], mirror_keys: Iterable[tuple[str, str, str, str]]
+                   ) -> dict[tuple[str, str, str, str], Rows]:
+    """The State Acts of the State Gazettes (v0.9.0) the mirror lacks, one
+    record each: the Act parsed from the gazette PDF's own text
+    (enrich/state_gazette.py). A gazette that is not one enacted Act is left
+    out; an Act gazetted twice keeps its earliest gazette (then the lowest
+    SHA-256)."""
+    lines = sorted((r for r in tables.get(GAZETTE_RECORDS, []) if r["source"] == GAZETTE_SOURCE),
+                   key=lambda r: (r["date"], r["sha256"]))
+    if not lines:
+        return {}
+    names = {j["code"]: j["name"] for j in tables[jurisdictions_stage.FILE]}
+    texts = {t["sha256"]: t.get("text") or "" for t in tables[MIRROR_TEXTS]}
+    seen = {same_work(k) for k in mirror_keys}
+    groups: dict[tuple[str, str, str, str], Rows] = {}
+    for line in lines:
+        act = state_gazette.parse(texts.get(line["sha256"], ""))
+        if act["kind"] != "act":
+            continue
+        key = (line["jurisdiction"], "act", act["year"], act["number"])
+        if same_work(key) in seen:
+            continue
+        seen.add(same_work(key))
+        metadata = {"Short Title": act["title"] or line["title"], "Act Year": act["year"], "Act Number": act["number"],
+                    "Enactment Date": act["enacted"], "Location": names[line["jurisdiction"]], "Type": "STATE",
+                    "Source": GAZETTE_SOURCE}
+        groups[key] = [{"id": f"{GAZETTE_SOURCE}:{line['sha256'][:16]}", "source": GAZETTE_SOURCE,
+                        "metadata": metadata, "gcs_link": f"pdfs/{line['sha256']}.pdf", "pdf_url": line["pdf_url"],
+                        "source_url": line["listing_url"], "other_links": []}]
+    return groups
 
 
 def grouped_works(groups: Mapping[tuple[str, str, str, str], Rows]) -> list[tuple[str, str, Rows]]:
@@ -138,8 +207,7 @@ def grouped_works(groups: Mapping[tuple[str, str, str, str], Rows]) -> list[tupl
     for (code, kind, year, number), group in groups.items():
         group.sort(key=lambda r: (0, dspace_item(r) or 0, pdf_sha256(r["gcs_link"]), r["id"])
                    if pdf_sha256(r.get("gcs_link")) else (1, 0, "", r["id"]))
-        work_id = f"{code.removeprefix('IN-')}/{kind}/{int(year)}/{number.lstrip('0') or '0'}".lower()
-        works.append((f"in-{work_id}", code, group))
+        works.append((work_id_of(code, kind, year, number), code, group))
     return sorted(works)
 
 
@@ -189,9 +257,10 @@ def build(tables: Mapping[str, Rows]) -> Rows:
     locations = load_locations(tables[jurisdictions_stage.FILE])
 
     def fields(code: str, m: Row, enacted: str | None) -> Row:
+        historical = locations[m["Location"]][1] if m["Location"] in locations else None  # a gazette Act: none
         return {"jurisdiction": code,
-                "enacting_jurisdiction": enacting_jurisdiction(code, locations[m["Location"]][1], enacted, by_code),
-                "location": m["Location"]}
+                "enacting_jurisdiction": enacting_jurisdiction(code, historical, enacted, by_code),
+                "location": m["Location"], "source": m.get("Source", MIRROR_SOURCE)}
     return work_rows(state_works(tables), tables[DOCUMENTS_FILE], fields)
 
 
@@ -199,6 +268,7 @@ def coverage(rows: Rows) -> Coverage:
     return {"state_acts": {
         "works": len(rows),
         "works_without_documents": sum(w["document_count"] == 0 for w in rows),
+        "source": counts(w["source"] for w in rows),
         "doc_type": counts(w["doc_type"] for w in rows),
         "text_status": counts(w["text_status"] for w in rows),
         "enacted_by_predecessor": sum(w["enacting_jurisdiction"] not in (None, w["jurisdiction"]) for w in rows),

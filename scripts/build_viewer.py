@@ -36,6 +36,12 @@ def rows(data: Path, name: str, columns: list[str] | None = None) -> list[dict]:
     return pq.read_table(path if path.exists() else data / name, columns=columns).to_pylist()
 
 
+def optional_rows(data: Path, name: str, columns: list[str] | None = None) -> list[dict]:
+    """A table added after the viewer's first version: empty when the build predates it."""
+    exists = (data / f"{name}.parquet").exists() or (data / name).is_dir()
+    return rows(data, name, columns) if exists else []
+
+
 def corpus_date(act: dict) -> str:
     """ISO assent date of a corpus Act ("[27th March, 1855.]" in enactment_date)."""
     if act.get("assent_date"):
@@ -62,11 +68,27 @@ def dataset(data: Path) -> dict:
                      a["title"], a["enactment_date"] or "", a["section_count"] or 0, a["text_status"], 0,
                      a["ministry"] or a["department"] or "", a["source_url"] or "", a["source_sha256"] or ""])
     for a in rows(data, "indian_state_acts"):
-        acts.append([a["work_id"], jidx[a["jurisdiction"]], "state", a["doc_type"], a["act_year"], a["act_number"],
+        source = "state" if a.get("source", "india_code_mirror") == "india_code_mirror" else a["source"]
+        acts.append([a["work_id"], jidx[a["jurisdiction"]], source, a["doc_type"], a["act_year"], a["act_number"],
                      a["title"], a["enactment_date"] or "", a["section_count"] or 0, a["text_status"], 0,
                      a["department"] or "", a["source_url"] or "", a["source_sha256"] or ""])
     acts.sort(key=lambda a: (a[1], -(a[4] or 0), a[6]))
     widx = {a[0]: i for i, a in enumerate(acts)}
+    act_ids = {a["act_id"]: widx[a["work_id"]] for a in rows(data, "indian_central_acts", ["act_id", "work_id"])}
+    amendments = [[widx[r["amending_work_id"]],
+                   widx.get(r["amended_work_id"], act_ids.get(r["amended_act_id"], -1)),
+                   r["operation"], r["amended_citation"]]
+                  for r in optional_rows(data, "state_act_amendments")]
+    constitution = [[r["amendment_number"] or 0, r["amendment_year"], r["host_section"], r["operation"],
+                     r["wef_date"] or ""] for r in optional_rows(data, "constitution_amendment_events")]
+    regulator_rows = optional_rows(data, "regulator_instruments", [
+        "regulator", "regulator_name", "gazette_date", "title", "instrument_type", "text_status", "source_sha256",
+        "pdf_url", "source_url", "egazette_url"])
+    regulators = sorted({(r["regulator"], r["regulator_name"]) for r in regulator_rows})
+    ridx = {code: i for i, (code, _) in enumerate(regulators)}
+    instruments = sorted([[ridx[r["regulator"]], r["gazette_date"] or "", r["title"] or "(untitled notification)",
+                           r["instrument_type"], r["text_status"], r["pdf_url"], r["egazette_url"] or "",
+                           r["source_url"]] for r in regulator_rows], key=lambda r: (r[0], r[1]), reverse=True)
     texts = {}
     for t in rows(data, "subordinate_legislation_texts", ["source_sha256", "text_status", "language"]):
         texts[t["source_sha256"]] = t["text_status"]
@@ -83,7 +105,8 @@ def dataset(data: Path) -> dict:
     subordinate.sort(key=lambda s: (s[1], s[0], s[3]), reverse=False)
     return {"version": manifest["version"], "built": manifest.get("generated_at") or manifest.get("timestamp", ""),
             "jurisdictions": [[j["code"], j["name"], j["type"], int(j["valid_to"] is not None)] for j in jurisdictions],
-            "acts": acts, "categories": categories, "subordinate": subordinate}
+            "acts": acts, "categories": categories, "subordinate": subordinate, "amendments": amendments,
+            "constitution": constitution, "regulators": [list(r) for r in regulators], "instruments": instruments}
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -160,6 +183,7 @@ h2.sec{font-size:15px;margin:18px 0 8px}
     <button data-tab="overview">Overview</button>
     <button data-tab="acts">Acts</button>
     <button data-tab="sub">Rules &amp; notifications</button>
+    <button data-tab="reg">Regulators</button>
   </nav>
 </header>
 <main>
@@ -174,6 +198,14 @@ h2.sec{font-size:15px;margin:18px 0 8px}
 <script>
 const D = JSON.parse(document.getElementById('data').textContent);
 const J = D.jurisdictions, A = D.acts, S = D.subordinate, C = D.categories;
+const R = D.regulators, I = D.instruments, M = D.amendments, K = D.constitution;
+// instrument fields
+const IR=0,ID8=1,IT=2,IK=3,IX=4,IP=5,IE=6,IU=7;
+const amends = new Map(), amendedBy = new Map();
+M.forEach(m => { if (!amends.has(m[0])) amends.set(m[0], []); amends.get(m[0]).push(m);
+  if (m[1] >= 0) { if (!amendedBy.has(m[1])) amendedBy.set(m[1], []); amendedBy.get(m[1]).push(m); } });
+const instTitleLower = I.map(x => x[IT].toLowerCase());
+const instByR = R.map(() => 0); I.forEach(x => instByR[x[IR]]++);
 // act fields
 const ID=0,JI=1,SRC=2,TYPE=3,YEAR=4,NUM=5,TITLE=6,DATE=7,SECS=8,STATUS=9,REP=10,DEPT=11,URL=12,SHA=13;
 // subordinate fields
@@ -181,7 +213,7 @@ const SW=0,SJ=1,SC=2,SD=3,ST=4,SS=5,SX=6,SU=7;
 const PAGE = 100;
 const fmt = n => n.toLocaleString('en-IN');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SOURCE_LABEL = {corpus:'Central corpus (verbatim)', india_code_mirror:'India Code mirror', prs:'PRS gazette copy', constitution:'Constitution', state:'India Code mirror'};
+const SOURCE_LABEL = {corpus:'Central corpus (verbatim)', india_code_mirror:'India Code mirror', prs:'PRS gazette copy', egazette:'Gazette of India', constitution:'Constitution', state:'India Code mirror', state_gazette:'State Gazette'};
 const STATUS_LABEL = {verbatim:'verbatim text', extracted:'text extracted', no_text_layer:'scan, no text', legacy_font:'legacy font', no_document:'no document', not_a_pdf:'not a PDF', extraction_failed:'extraction failed'};
 const TYPE_LABEL = {union:'Centre', state:'States', union_territory:'Union territories'};
 const actTitleLower = A.map(a => (a[TITLE] + ' ' + a[ID] + ' ' + a[DEPT]).toLowerCase());
@@ -191,7 +223,7 @@ A.forEach(a => actsByJ[a[JI]]++); S.forEach(s => subByJ[s[SJ]]++);
 const subByWork = new Map();
 S.forEach((s, i) => { if (s[SW] >= 0) { if (!subByWork.has(s[SW])) subByWork.set(s[SW], []); subByWork.get(s[SW]).push(i); } });
 
-let st = {tab:'overview', j:-1, q:'', decade:'', type:'', status:'', source:'', cat:'', sort:'year', dir:-1, page:0};
+let st = {tab:'overview', j:-1, r:-1, q:'', decade:'', type:'', status:'', source:'', cat:'', sort:'year', dir:-1, page:0};
 function readHash(){ try { Object.assign(st, JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}')); } catch(e){} }
 function writeHash(){ history.replaceState(null, '', '#' + encodeURIComponent(JSON.stringify(st))); }
 
@@ -201,6 +233,13 @@ function mirrorPdf(sha){ return `https://archive.org/download/india-central-stat
 
 function sidebar(){
   const f = document.getElementById('jfilter').value.toLowerCase();
+  if (st.tab === 'reg') {
+    let h = `<a class="${st.r<0?'on':''}" data-r="-1"><span>All regulators</span><span class="n">${fmt(I.length)}</span></a><h3>Regulators</h3>`;
+    R.forEach((r, i) => { if (r[1].toLowerCase().includes(f)) h += `<a class="${st.r===i?'on':''}" data-r="${i}"><span>${esc(r[1])}</span><span class="n">${fmt(instByR[i])}</span></a>`; });
+    const el = document.getElementById('jlist'); el.innerHTML = h;
+    el.querySelectorAll('a').forEach(a => a.onclick = () => { st.r = +a.dataset.r; st.page = 0; render(); });
+    return;
+  }
   const count = st.tab === 'sub' ? subByJ : actsByJ;
   const total = count.reduce((x, y) => x + y, 0);
   let h = `<a class="${st.j<0?'on':''}" data-j="-1"><span>All of India</span><span class="n">${fmt(total)}</span></a>`;
@@ -233,6 +272,32 @@ function filteredSubs(){
   return S.map((s, i) => i).filter(i => { const s = S[i];
     return (st.j < 0 || s[SJ] === st.j) && (!st.cat || C[s[SC]] === st.cat) && (!st.status || s[SX] === st.status)
       && (!st.decade || (s[SD] && Math.floor(+s[SD].slice(0, 4) / 10) * 10 === +st.decade)) && (!q || subTitleLower[i].includes(q)); });
+}
+
+function filteredInstruments(){
+  const q = st.q.toLowerCase().trim();
+  return I.map((x, i) => i).filter(i => { const x = I[i];
+    return (st.r < 0 || x[IR] === st.r) && (!st.type || x[IK] === st.type) && (!st.status || x[IX] === st.status)
+      && (!st.decade || (x[ID8] && Math.floor(+x[ID8].slice(0, 4) / 10) * 10 === +st.decade)) && (!q || instTitleLower[i].includes(q)); });
+}
+function renderRegulators(){
+  const ids = filteredInstruments();
+  const scope = st.r < 0 ? I : I.filter(x => x[IR] === st.r);
+  const keys = {year: i => I[i][ID8], title: i => I[i][IT].toLowerCase(), reg: i => R[I[i][IR]][1]};
+  ids.sort(sorter(keys[st.sort] || keys.year));
+  const page = ids.slice(st.page * PAGE, (st.page + 1) * PAGE);
+  const decades = uniq(scope.filter(x => x[ID8]).map(x => Math.floor(+x[ID8].slice(0, 4) / 10) * 10));
+  let h = `<div class="filters"><input type="search" data-f="q" placeholder="Search regulations, rules and notifications" value="${esc(st.q)}">
+    <select data-f="type">${options(uniq(scope.map(x => x[IK])), st.type, 'All kinds')}</select>
+    <select data-f="decade">${options(decades, st.decade, 'All decades', d => d + 's')}</select>
+    <select data-f="status">${options(uniq(scope.map(x => x[IX])), st.status, 'Any text status', v => STATUS_LABEL[v] || v)}</select></div>
+    <p class="summary"><b>${fmt(ids.length)}</b> of ${fmt(scope.length)} instruments ${st.r < 0 ? 'the regulators' : esc(R[st.r][1])} published in the Gazette of India.</p>`;
+  if (!ids.length) return h + `<div class="empty">Nothing matches these filters.</div>`;
+  h += pager(ids.length) + `<table><thead><tr>${th('year','Gazette date')}${th('title','Title')}<th>Kind</th>${st.r<0?th('reg','Regulator'):''}<th>Text</th><th>Links</th></tr></thead><tbody>`;
+  for (const i of page) { const x = I[i];
+    h += `<tr><td class="num">${esc(x[ID8])}</td><td>${esc(x[IT])}</td><td><span class="chip">${esc(x[IK])}</span></td>${st.r<0?`<td>${esc(R[x[IR]][0].toUpperCase())}</td>`:''}
+      <td class="st-${x[IX]}">${esc(STATUS_LABEL[x[IX]] || x[IX])}</td><td>${[link(x[IP], 'PDF'), link(x[IE], 'eGazette'), link(x[IU], 'Item')].filter(Boolean).join(' · ')}</td></tr>`; }
+  return h + `</tbody></table>` + pager(ids.length);
 }
 
 function sorter(keyFn){ return (x, y) => { const a = keyFn(x), b = keyFn(y); return (a < b ? -1 : a > b ? 1 : 0) * st.dir; }; }
@@ -302,6 +367,8 @@ function renderOverview(){
     <div class="card"><div class="v">${fmt(A.filter(a => J[a[JI]][2] !== 'union').length)}</div><div class="l">State and UT Acts</div></div>
     <div class="card"><div class="v">${fmt(S.length)}</div><div class="l">Rules, notifications and orders</div></div>
     <div class="card"><div class="v">${fmt(sections)}</div><div class="l">Section rows across all Acts</div></div>
+    <div class="card"><div class="v">${fmt(I.length)}</div><div class="l">Regulators' gazetted instruments</div></div>
+    <div class="card"><div class="v">${fmt(M.length)}</div><div class="l">State amendment and repeal links</div></div>
     <div class="card"><div class="v">${Math.round(100 * withText / A.length)}%</div><div class="l">Acts with usable text</div></div></div>
     <h2 class="sec">By jurisdiction</h2>
     <table><thead><tr><th>Jurisdiction</th><th>Kind</th><th class="num">Acts</th><th class="num">Sections</th><th class="num">With text</th><th class="num">Rules etc.</th><th class="num">Years</th></tr></thead><tbody>`;
@@ -330,6 +397,7 @@ function showAct(i){
   let pdfs = [];
   if (hasPdf(a[SHA], a[STATUS])) {
     if (a[SRC] === 'prs' || a[SRC] === 'constitution') pdfs.push(link(gazettePdf(a[SHA]), 'PDF (Hub)'));
+    else if (a[SRC] === 'egazette' || a[SRC] === 'state_gazette') pdfs.push(link(a[URL], 'Gazette item (archive.org)'));
     else pdfs.push(link(hfPdf(a[SHA]), 'PDF (Hub backup)'), link(mirrorPdf(a[SHA]), 'PDF (archive.org mirror)'));
   }
   let h = `<h2>${esc(a[TITLE])}</h2><div class="m">${esc(J[a[JI]][1])}${a[REP]?' · <span class="rep">repealed</span>':''}</div><dl>
@@ -338,6 +406,18 @@ function showAct(i){
     <dt>Department</dt><dd>${esc(a[DEPT]) || '—'}</dd><dt>Source</dt><dd>${esc(SOURCE_LABEL[a[SRC]] || a[SRC])}</dd>
     <dt>Text</dt><dd class="st-${a[STATUS]}">${esc(STATUS_LABEL[a[STATUS]] || a[STATUS])}</dd><dt>Sections</dt><dd>${fmt(a[SECS])}</dd>
     <dt>Links</dt><dd>${[link(a[URL], 'Source page'), ...pdfs].filter(Boolean).join(' · ') || '—'}</dd></dl>`;
+  const mine = amends.get(i) || [], theirs = amendedBy.get(i) || [];
+  if (mine.length) { h += `<h2 class="sec">Amends</h2>`;
+    for (const m of mine) h += `<div class="sub"><div class="t">${m[1] >= 0 ? `<a class="link" data-act="${m[1]}">${esc(A[m[1]][TITLE])}</a>` : esc(m[3])}</div><div class="m">${esc(m[2])}${m[1] < 0 ? ' · not in the dataset' : ''}</div></div>`; }
+  if (theirs.length) { h += `<h2 class="sec">Amended or repealed by (${fmt(theirs.length)})</h2>`;
+    for (const m of theirs.slice().sort((x, y) => A[y[0]][YEAR] - A[x[0]][YEAR])) h += `<div class="sub"><div class="t"><a class="link" data-act="${m[0]}">${esc(A[m[0]][TITLE])}</a></div><div class="m">${esc(m[2])} · ${esc(A[m[0]][DATE]) || A[m[0]][YEAR]}</div></div>`; }
+  if (a[TYPE] === 'constitution' && K.length) {
+    const byN = new Map(); K.forEach(k => { if (!byN.has(k[0])) byN.set(k[0], []); byN.get(k[0]).push(k); });
+    h += `<h2 class="sec">Amendment history (${fmt(byN.size)} amendments, ${fmt(K.length)} footnotes)</h2>`;
+    for (const [n, ks] of [...byN.entries()].sort((x, y) => y[0] - x[0])) {
+      const arts = uniq(ks.map(k => k[2])).join(', ');
+      h += `<div class="sub"><div class="t">${n ? 'Amendment ' + n : 'Unnumbered'} (${ks[0][1]})</div><div class="m">${ks.length} change(s) · articles ${esc(arts)}${ks[0][4] ? ' · w.e.f. ' + esc(ks[0][4]) : ''}</div></div>`; }
+  }
   h += `<h2 class="sec">Rules, notifications and orders (${fmt(subs.length)})</h2>`;
   if (!subs.length) h += `<p class="summary">None catalogued under this Act.</p>`;
   for (const k of subs.slice().sort((x, y) => (S[y][SD] > S[x][SD]) - (S[y][SD] < S[x][SD])).slice(0, 500)) { const s = S[k];
@@ -345,6 +425,7 @@ function showAct(i){
       ${hasPdf(s[SS], s[SX]) ? ' · ' + link(hfPdf(s[SS]), 'PDF') : ''}${s[SU] ? ' · ' + link(s[SU], 'India Code') : ''}</div></div>`; }
   if (subs.length > 500) h += `<p class="summary">First 500 shown; filter in the Rules &amp; notifications tab for the rest.</p>`;
   openDetail(h);
+  document.querySelectorAll('#dbody [data-act]').forEach(el => el.onclick = () => showAct(+el.dataset.act));
 }
 function showSub(k){
   const s = S[k];
@@ -362,7 +443,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.get
 
 function renderContent(){
   const c = document.getElementById('content');
-  c.innerHTML = st.tab === 'acts' ? renderActs() : st.tab === 'sub' ? renderSubs() : renderOverview();
+  c.innerHTML = st.tab === 'acts' ? renderActs() : st.tab === 'sub' ? renderSubs() : st.tab === 'reg' ? renderRegulators() : renderOverview();
   wire();
 }
 function render(){
@@ -370,10 +451,10 @@ function render(){
   sidebar(); renderContent(); writeHash();
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
-  if (st.tab !== b.dataset.tab) Object.assign(st, {tab: b.dataset.tab, q:'', decade:'', type:'', status:'', source:'', cat:'', sort:'year', dir:-1, page:0});
+  if (st.tab !== b.dataset.tab) Object.assign(st, {tab: b.dataset.tab, r:-1, q:'', decade:'', type:'', status:'', source:'', cat:'', sort:'year', dir:-1, page:0});
   render(); });
 document.getElementById('jfilter').oninput = sidebar;
-document.getElementById('meta').textContent = `${D.version} · ${fmt(A.length)} Acts and works · ${fmt(S.length)} rules and notifications · ${fmt(J.length)} jurisdictions`;
+document.getElementById('meta').textContent = `${D.version} · ${fmt(A.length)} Acts and works · ${fmt(S.length)} rules and notifications · ${fmt(I.length)} regulator instruments · ${fmt(J.length)} jurisdictions`;
 window.addEventListener('hashchange', () => { readHash(); render(); });
 readHash(); render();
 </script>

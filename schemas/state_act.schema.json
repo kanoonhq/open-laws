@@ -4,7 +4,7 @@
   "description": "One State or Union territory work (Act, Ordinance or Regulation) from the India Code mirror (spec #20): the mirror records sharing a Location, Act Year and Act Number, with its fields from its lowest-numbered DSpace item",
   "type": "object",
   "required": [
-    "work_id", "jurisdiction", "enacting_jurisdiction", "location", "doc_type", "act_year", "act_number",
+    "work_id", "jurisdiction", "enacting_jurisdiction", "location", "source", "doc_type", "act_year", "act_number",
     "title", "long_title", "department", "enactment_date", "enforcement_date", "document_count", "text_status", "section_count",
     "source_url", "pdf_url", "mirror_url", "source_sha256"
   ],
@@ -23,7 +23,8 @@
       "oneOf": [{"$ref": "#/$defs/code"}, {"type": "null"}],
       "description": "Jurisdiction whose legislature made it: jurisdiction, unless enacted before its valid_from; then the Location's historical_code, else its only successor_of predecessor (applied again to that unit). Null when the enactment date is unknown"
     },
-    "location": {"type": "string", "description": "The mirror's metadata.Location, as written"},
+    "location": {"type": "string", "description": "The mirror's metadata.Location, as written; for a gazette Act, its jurisdiction's name"},
+    "source": {"type": "string", "enum": ["india_code_mirror", "state_gazette"], "description": "india_code_mirror, or state_gazette (v0.9.0): a State Gazette from Public Resource's archive.org mirror, for Acts after the India Code mirror"},
     "doc_type": {"type": "string", "enum": ["act", "ordinance", "regulation", "rule"], "description": "From the last of Act/Adhiniyam, Ordinance/Adhyadesh, Regulation/Viniyam or Rule(s) in the title; act when none. Part of the work key: India Code numbers each kind in its own series"},
     "act_year": {"type": "integer", "description": "metadata.Act Year"},
     "act_number": {"type": "string", "pattern": "^[0-9]+[A-Za-z]?$", "description": "metadata.Act Number, as written"},

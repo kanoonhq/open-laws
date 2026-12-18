@@ -45,6 +45,25 @@ Derived-table stage modules (`scripts/enrich/`) read these files through
   an Act). Read by `scripts/enrich/central_supplement.py`; a gazette Act with
   neither a parsable nor a curated number fails the build.
 
+- `state_act_years.csv` (v0.9.0): State Acts whose India Code `Act Year` is
+  truncated ("18" for 2018, "1798" for 1978), keyed by the work_id the printed
+  year gives, with the Act's year read from its short title and checked against
+  its enactment date. Read by `scripts/enrich/state_acts.py`, which groups the
+  work under the corrected year. Titles whose year differs from `act_year` by a
+  year or so are not errors: the title often keeps the Bill's year while the
+  Act is numbered in the year of assent.
+
+- `state_gazettes.csv` (v0.9.0): each State Gazette series of Public
+  Resource's archive.org mirror (`in.gazette.{series}.*`, collection
+  `gazetteofindia`) mapped to the jurisdiction whose Acts it publishes. Read
+  by `scripts/crawlers/state_gazettes.py`, which tags each fetched gazette with
+  that code. Union territories without a legislature are not listed.
+- `regulators.csv` (v0.9.0): the regulators whose gazetted instruments
+  `regulator_instruments` carries, with the phrase their Gazette of India items'
+  Ministry/Department/Office fields carry, the Act constituting each and its
+  website. Read by `scripts/crawlers/regulators.py` and
+  `scripts/enrich/regulator_instruments.py`.
+
 ## ISO 3166-2:IN verification
 
 The authority for ISO 3166-2:IN codes is the ISO Online Browsing Platform

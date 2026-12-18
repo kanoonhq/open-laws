@@ -60,9 +60,14 @@ MIN_TEXT_CHARS = 200  # fewer non-space characters: no usable text layer (as enr
 OCR_LANG = "eng"
 # A scan English OCR cannot read is retried in the language of the script
 # tesseract's orientation and script detection finds on its first pages (with
-# English, for bilingual gazettes). Only Devanagari for now: the build labels
-# Devanagari text "hi" and has no label for other Indic scripts.
-SCRIPT_LANGS = {"Devanagari": "hin+eng"}
+# English, for bilingual gazettes). Arabic script in these records is Urdu
+# (Jammu and Kashmir); Devanagari is read as Hindi, which also covers Marathi
+# and Sanskrit letters. A legacy-font PDF (text layer in a non-Unicode font)
+# is OCR'd the same way, from its detected script, Latin giving English.
+SCRIPT_LANGS = {"Devanagari": "hin+eng", "Bengali": "ben+eng", "Gujarati": "guj+eng", "Gurmukhi": "pan+eng",
+                "Kannada": "kan+eng", "Malayalam": "mal+eng", "Oriya": "ori+eng", "Tamil": "tam+eng",
+                "Telugu": "tel+eng", "Arabic": "urd+eng"}
+LEGACY_FONT_SHARE = 0.5  # as enrich/state_act_documents.py: Latin-1/Extended letters, no Devanagari
 SCRIPT_PAGES = 3  # pages tried for script detection (a cover page may be blank)
 OCR_DPI = 300
 MIN_OCR_CONFIDENCE = 70.0  # mean tesseract word confidence (0-100) for OCR text to be used
@@ -95,10 +100,26 @@ def needs_ocr(record: dict) -> bool:
 
 
 def needs_script_ocr(record: dict) -> bool:
-    """A record English OCR could not read, whose script has not been detected yet."""
+    """A record English OCR could not read, whose script has not been detected
+    yet, or was detected before its language had an OCR model listed here."""
     ocr = record.get("ocr") or {}
     return (ocr.get("lang") == OCR_LANG and not ocr.get("used") and ocr.get("confidence") is not None
-            and "script" not in ocr)
+            and ("script" not in ocr or ocr["script"] in SCRIPT_LANGS))
+
+
+def is_legacy_font(text: str | None) -> bool:
+    """A text layer of at least MIN_TEXT_CHARS whose letters are mostly
+    Latin-1/Latin Extended with no Devanagari: glyphs of a non-Unicode font."""
+    if text is None or sum(not ch.isspace() for ch in text) < MIN_TEXT_CHARS:
+        return False
+    letters = [ch for ch in text if ch.isalpha()]
+    extended = sum("À" <= ch <= "ɏ" for ch in letters)
+    return not any("ऀ" <= ch <= "ॿ" for ch in letters) and extended > LEGACY_FONT_SHARE * len(letters)
+
+
+def needs_legacy_ocr(record: dict) -> bool:
+    """A legacy-font record with no OCR attempt yet."""
+    return "ocr" not in record and is_legacy_font(record.get("text"))
 
 
 def ocr_script(pdf: Path, pages: int) -> str | None:
@@ -174,6 +195,18 @@ def with_script_ocr(pdf: Path, record: dict, engine: str) -> dict:
     return {**record, "ocr": {**record["ocr"], "script": script}}
 
 
+def with_legacy_ocr(pdf: Path, record: dict, engine: str) -> dict:
+    """The record of a legacy-font PDF, OCR'd in its detected script's language
+    (Latin: English); with no OCR model for the script, marked with the script
+    found and not OCR'd, keeping its text layer."""
+    script = ocr_script(pdf, record.get("pages") or 0)
+    lang = SCRIPT_LANGS.get(script or "") or (OCR_LANG if script == "Latin" else None)
+    if lang:
+        return with_ocr(pdf, record, engine, lang, script)
+    return {**record, "ocr": {"engine": engine, "lang": None, "dpi": OCR_DPI, "confidence": None, "used": False,
+                              "script": script}}
+
+
 def pdf_info(pdf: Path) -> dict[str, str]:
     run = subprocess.run(["pdfinfo", "-enc", "UTF-8", str(pdf)], capture_output=True,
                          check=True)
@@ -219,8 +252,9 @@ def extract_one(cache_dir: Path, sha256: str, extractor: str, engine: str | None
         return "missing"
     path = cache_dir / "texts" / f"{sha256}.json"
     record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else extract(pdf, sha256, extractor)
-    if engine is not None and (needs_ocr(record) or needs_script_ocr(record)):
+    if engine is not None and (needs_ocr(record) or needs_script_ocr(record) or needs_legacy_ocr(record)):
         try:
+            record = with_legacy_ocr(pdf, record, engine) if needs_legacy_ocr(record) else record
             record = with_ocr(pdf, record, engine) if needs_ocr(record) else record
             record = with_script_ocr(pdf, record, engine) if needs_script_ocr(record) else record
         except subprocess.CalledProcessError as error:
@@ -232,7 +266,7 @@ def extract_one(cache_dir: Path, sha256: str, extractor: str, engine: str | None
 
 def needs_any_ocr(path: Path) -> bool:
     record = json.loads(path.read_text(encoding="utf-8"))
-    return needs_ocr(record) or needs_script_ocr(record)
+    return needs_ocr(record) or needs_script_ocr(record) or needs_legacy_ocr(record)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -242,8 +276,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, help="extract at most N PDFs (for a trial run)")
     parser.add_argument("--workers", type=int, default=os.cpu_count() or 1)
     parser.add_argument("--ocr", action="store_true",
-                        help="OCR (tesseract, English; Hindi for Devanagari scans English cannot read) "
-                             "PDFs without a usable text layer")
+                        help="OCR (tesseract: English, then the detected script's language for scans English "
+                             "cannot read) PDFs without a usable text layer, and legacy-font PDFs")
     args = parser.parse_args(argv)
 
     texts = args.cache_dir / "texts"

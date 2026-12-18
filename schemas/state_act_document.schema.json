@@ -33,8 +33,8 @@
       "description": "extracted; no_text_layer (fewer than 200 non-space characters); legacy_font (most letters in Latin-1/Latin Extended and no Unicode Devanagari: a pre-Unicode font); extraction_failed (the text record has no text, only the extractor's error); not_a_pdf (the mirror's file is not a PDF: India Code's error page stored under a PDF name). Every PDF has a text record: the build fails otherwise"
     },
     "language": {
-      "type": ["string", "null"], "enum": ["en", "hi", "mixed", null],
-      "description": "From letter counts of extracted text: en (Latin >= 90%), hi (Devanagari >= 90%), else mixed; null unless text_status is extracted"
+      "type": ["string", "null"], "enum": ["en", "hi", "bn", "pa", "gu", "or", "ta", "te", "kn", "ml", "ur", "mixed", null],
+      "description": "From letter counts of extracted text: en (Latin >= 90%), else the language of a script with >= 90% (hi Devanagari, bn Bengali, pa Gurmukhi, gu Gujarati, or Oriya, ta Tamil, te Telugu, kn Kannada, ml Malayalam, ur Arabic), else mixed; null unless text_status is extracted"
     },
     "is_art_348_translation": {"type": "boolean", "description": "The text contains \"clause (3) of article 348\": an authorised English translation under Art. 348(3)"},
     "segmentation": {

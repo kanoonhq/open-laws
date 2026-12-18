@@ -1,0 +1,25 @@
+# regulators: the statutory regulators whose gazetted instruments (regulations, rules, notifications, orders) the
+#   regulator_instruments table carries, from Public Resource's archive.org mirror of the Gazette of India
+#   (collection gazetteofindia, items in.gazette.central.*). An item is the regulator's when its description names
+#   `query` (the mirror copies egazette.gov.in's Ministry/Department/Office fields). Read by
+#   scripts/crawlers/regulators.py. Chosen 2026-12-18: the financial-sector regulators plus the economic regulators
+#   with the most gazetted instruments. RBI's, IRDAI's and PFRDA's own sites refuse this crawler (RBI answers HTTP
+#   418; IRDAI and PFRDA disallow every crawler in robots.txt); the Gazette is where their regulations take effect.
+#
+# Columns:
+# - code: short id used in row ids and partitions.
+# - name: the regulator's name.
+# - query: the phrase its gazette items' descriptions carry.
+# - statute: the Act constituting it.
+# - source_url: the regulator's website.
+code,name,query,statute,source_url
+sebi,Securities and Exchange Board of India,Securities and Exchange Board of India,"Securities and Exchange Board of India Act, 1992",https://www.sebi.gov.in/
+rbi,Reserve Bank of India,Reserve Bank of India,"Reserve Bank of India Act, 1934",https://www.rbi.org.in/
+irdai,Insurance Regulatory and Development Authority of India,Insurance Regulatory,"Insurance Regulatory and Development Authority Act, 1999",https://irdai.gov.in/
+pfrda,Pension Fund Regulatory and Development Authority,Pension Fund Regulatory,"Pension Fund Regulatory and Development Authority Act, 2013",https://www.pfrda.org.in/
+ifsca,International Financial Services Centres Authority,International Financial Services Centres,"International Financial Services Centres Authority Act, 2019",https://ifsca.gov.in/
+ibbi,Insolvency and Bankruptcy Board of India,Insolvency and Bankruptcy Board,"Insolvency and Bankruptcy Code, 2016",https://ibbi.gov.in/
+cci,Competition Commission of India,Competition Commission,"Competition Act, 2002",https://www.cci.gov.in/
+trai,Telecom Regulatory Authority of India,Telecom Regulatory,"Telecom Regulatory Authority of India Act, 1997",https://www.trai.gov.in/
+cerc,Central Electricity Regulatory Commission,Central Electricity Regulatory,"Electricity Act, 2003",https://cercind.gov.in/
+fssai,Food Safety and Standards Authority of India,Food Safety and Standards,"Food Safety and Standards Act, 2006",https://www.fssai.gov.in/

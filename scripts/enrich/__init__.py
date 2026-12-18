@@ -56,6 +56,8 @@ V050 = (0, 5, 0)
 V060 = (0, 6, 0)
 # The first with Central Acts after mid-2024 (PRS) and the Constitution.
 V070 = (0, 7, 0)
+# The first with the Constitution's amendment events and OCR in the other Indic scripts.
+V090 = (0, 9, 0)
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ConstitutionAmendmentEvent",
+  "description": "One amending footnote of the Constitution of India (Legislative Department diglot edition, up to date to the One Hundred and Sixth Amendment), parsed from the article texts of the Central supplement's Constitution work",
+  "type": "object",
+  "required": [
+    "id", "work_id", "host_section", "provisions_affected", "operation", "amendment_number", "amendment_year",
+    "amending_citation", "amending_section", "wef_date", "is_retrospective", "footnote_number", "footnote_text"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^constitution:ev:([0-9]+|x):[a-z0-9-]+:fn([0-9]+|x)(-[0-9]+)?$",
+      "description": "constitution:ev:{amendment_number|x}:{host_section}:fn{footnote_number|x}, -2, -3, ... on collision"
+    },
+    "work_id": {"type": "string", "const": "in-central/constitution/1950/1"},
+    "host_section": {"type": "string", "minLength": 1, "description": "Slug of the article whose text carries the footnote (preamble for the Preamble)"},
+    "provisions_affected": {
+      "type": "array", "items": {"type": "string"},
+      "description": "[host_section] when that article's text carries the footnote's N[ marker, else []"
+    },
+    "operation": {"type": "string", "enum": ["substitution", "insertion", "omission", "renumbering", "other"]},
+    "amendment_number": {"type": ["integer", "null"], "minimum": 1, "maximum": 106, "description": "Ordinal of the Constitution Amendment Act; null when its words do not parse"},
+    "amendment_year": {"type": "integer", "minimum": 1951},
+    "amending_citation": {"type": "string", "minLength": 1, "description": "Constitution (… Amendment) Act, YYYY, as printed"},
+    "amending_section": {"type": ["string", "null"], "description": "Section of the Amendment Act cited (s. M)"},
+    "wef_date": {"type": ["string", "null"], "format": "date", "description": "The (w.e.f. D-M-YYYY) date"},
+    "is_retrospective": {"type": ["boolean", "null"], "description": "true for 'with retrospective effect', else null"},
+    "footnote_number": {"type": ["integer", "null"], "description": "The footnote's number; null for a further citation inside a footnote"},
+    "footnote_text": {"type": "string", "minLength": 1}
+  }
+}

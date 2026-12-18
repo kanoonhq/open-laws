@@ -1,0 +1,51 @@
+"""scripts/crawlers/egazette.py (v0.9.0): picking Acts of Parliament out of the
+archive.org mirror of the Extraordinary Gazette of India."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from crawlers import egazette  # noqa: E402
+
+PLAIN = ("Date: 2024-08-16 Ministry: Ministry of Law  and Justice Department: Legislative Department "
+         "Subject: The Finance (No. 2) Act, 2024 Office: Legislative Department Gazette Source: URL "
+         "Gazette ID: CG-DL-E-16082024-256436")
+HTML = ("<p>Date: 2024-08-16<br />Ministry: Ministry of Law  and Justice<br />Department: Legislative "
+        "Department<br />Subject: The Finance (No. 2) Act, 2024<br />Office: Legislative Department<br />"
+        "Gazette Source: <a href=\"https://egazette.gov.in/WriteReadData/2024/256436.pdf\">URL</a><br />"
+        "Gazette ID: CG-DL-E-16082024-256436</p>")
+
+
+def test_the_description_fields_read_the_same_from_html_and_plain_text() -> None:
+    for description in (PLAIN, HTML):
+        fields = egazette.description_fields(description)
+        assert fields["Subject"] == "The Finance (No. 2) Act, 2024"
+        assert fields["Department"] == "Legislative Department"
+        assert fields["Gazette ID"] == "CG-DL-E-16082024-256436"
+
+
+def test_only_acts_are_kept() -> None:
+    assert egazette.is_act("THE APPROPRIATION No 4 ACT 2025")
+    assert egazette.is_act("This Act may be called the Appropriation Act, 2023.")
+    for subject in ("THE SUPREME COURT (NUMBER OF JUDGES) AMENDMENT ORDINANCE, 2026",
+                    "The Constitution (Application to Jammu and Kashmir) Order, 2019",
+                    "Corrigendum to the Finance Act, 2024", "The Election Rules, 2024", "Delimitation notice"):
+        assert not egazette.is_act(subject)
+    search = {"response": {"docs": [
+        {"identifier": "in.gazette.central.e.2024-08-16.256436", "date": "2024-08-16T00:00:00Z",
+         "description": PLAIN},
+        {"identifier": "in.gazette.central.e.2026-05-16.272639", "date": "2026-05-16T00:00:00Z",
+         "description": PLAIN.replace("The Finance (No. 2) Act, 2024", "THE X AMENDMENT ORDINANCE, 2026")}]}}
+    assert egazette.items(search) == [{"identifier": "in.gazette.central.e.2024-08-16.256436",
+                                       "date": "2024-08-16", "subject": "The Finance (No. 2) Act, 2024",
+                                       "gazette_id": "CG-DL-E-16082024-256436"}]
+
+
+def test_the_original_pdf_is_the_one_archive_org_did_not_derive() -> None:
+    metadata = {"files": [{"name": "256436_text.pdf", "source": "derivative", "sha1": "a"},
+                          {"name": "256436.pdf", "source": "original", "sha1": "b"},
+                          {"name": "256436.xml", "source": "original", "sha1": "c"}]}
+    assert egazette.item_pdf(metadata) == ("256436.pdf", "b")
+    assert egazette.item_pdf({"files": []}) is None

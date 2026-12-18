@@ -185,3 +185,13 @@ def test_a_pdf_without_a_text_record_fails_the_build(tmp_path: Path) -> None:
 def test_a_text_record_of_a_body_that_is_not_a_pdf_is_status_not_a_pdf() -> None:
     assert classify_text({"text": None, "not_pdf": True, "error": "not a PDF: b'<html>'"}) == {
         "text_source": "none", "text_status": "not_a_pdf", "language": None, "is_art_348_translation": False}
+
+
+def test_a_curated_year_fix_regroups_a_truncated_act_year() -> None:
+    from enrich.state_acts import load_year_fixes, with_fixed_year
+    fixes = load_year_fixes()
+    record = {"id": 1, "metadata": {"Short Title": "The Andhra Pradesh Mutually aided Co-operative Societies "
+                                                   "(Amendment) Act,2018.", "Act Year": "18", "Act Number": "20"}}
+    assert with_fixed_year(record, "IN-AP", fixes)["metadata"]["Act Year"] == "2018"
+    untouched = {"id": 2, "metadata": {**record["metadata"], "Act Number": "21"}}
+    assert with_fixed_year(untouched, "IN-AP", fixes) is untouched

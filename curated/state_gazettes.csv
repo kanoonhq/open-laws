@@ -1,0 +1,50 @@
+# state_gazettes: each State Gazette series in Public Resource's archive.org mirror of the State Gazettes (collection
+#   gazetteofindia), keyed by the third part of its item identifiers (in.gazette.{series}.{date}.{n}), mapped to the
+#   jurisdictions.csv code of the legislature whose Acts it publishes. Read by scripts/crawlers/state_gazettes.py and
+#   scripts/enrich/state_gazette.py. Series of Union territories without a legislature (Ladakh, Lakshadweep,
+#   Chandigarh, Dadra and Nagar Haveli and Daman and Diu) are not listed: they publish no State Acts.
+# Enumerated from the collection's identifiers dated 2024-01-01 to 2026-12-17, on 2026-12-18.
+#
+# Columns:
+# - series: the identifier part, e.g. haryana, karnataka_eo.
+# - code: the jurisdiction code.
+# - source_url: the archive.org search listing the series.
+series,code,source_url
+andhra_extraordinary,IN-AP,https://archive.org/search?query=identifier%3Ain.gazette.andhra_extraordinary.*
+andhra_weekly,IN-AP,https://archive.org/search?query=identifier%3Ain.gazette.andhra_weekly.*
+assam_extraordinary,IN-AS,https://archive.org/search?query=identifier%3Ain.gazette.assam_extraordinary.*
+assam_weekly,IN-AS,https://archive.org/search?query=identifier%3Ain.gazette.assam_weekly.*
+bih,IN-BR,https://archive.org/search?query=identifier%3Ain.gazette.bih.*
+chhattisgarh,IN-CG,https://archive.org/search?query=identifier%3Ain.gazette.chhattisgarh.*
+delhi,IN-DL,https://archive.org/search?query=identifier%3Ain.gazette.delhi.*
+gujarat,IN-GJ,https://archive.org/search?query=identifier%3Ain.gazette.gujarat.*
+haryana,IN-HR,https://archive.org/search?query=identifier%3Ain.gazette.haryana.*
+himachal,IN-HP,https://archive.org/search?query=identifier%3Ain.gazette.himachal.*
+jammuandkashmir,IN-JK,https://archive.org/search?query=identifier%3Ain.gazette.jammuandkashmir.*
+jharkhand,IN-JH,https://archive.org/search?query=identifier%3Ain.gazette.jharkhand.*
+karnataka_d,IN-KA,https://archive.org/search?query=identifier%3Ain.gazette.karnataka_d.*
+karnataka_eo,IN-KA,https://archive.org/search?query=identifier%3Ain.gazette.karnataka_eo.*
+karnataka_erp,IN-KA,https://archive.org/search?query=identifier%3Ain.gazette.karnataka_erp.*
+keralacompose,IN-KL,https://archive.org/search?query=identifier%3Ain.gazette.keralacompose.*
+madhya,IN-MP,https://archive.org/search?query=identifier%3Ain.gazette.madhya.*
+maharashtra,IN-MH,https://archive.org/search?query=identifier%3Ain.gazette.maharashtra.*
+manipur,IN-MN,https://archive.org/search?query=identifier%3Ain.gazette.manipur.*
+meghalaya,IN-ML,https://archive.org/search?query=identifier%3Ain.gazette.meghalaya.*
+nagaland,IN-NL,https://archive.org/search?query=identifier%3Ain.gazette.nagaland.*
+odisha_egaz,IN-OD,https://archive.org/search?query=identifier%3Ain.gazette.odisha_egaz.*
+odisha_govpress,IN-OD,https://archive.org/search?query=identifier%3Ain.gazette.odisha_govpress.*
+puducherry,IN-PY,https://archive.org/search?query=identifier%3Ain.gazette.puducherry.*
+punjabdsa,IN-PB,https://archive.org/search?query=identifier%3Ain.gazette.punjabdsa.*
+rajasthan_extraordinary,IN-RJ,https://archive.org/search?query=identifier%3Ain.gazette.rajasthan_extraordinary.*
+rajasthan_ordinary,IN-RJ,https://archive.org/search?query=identifier%3Ain.gazette.rajasthan_ordinary.*
+sikkim,IN-SK,https://archive.org/search?query=identifier%3Ain.gazette.sikkim.*
+tamilnadu,IN-TN,https://archive.org/search?query=identifier%3Ain.gazette.tamilnadu.*
+telangana,IN-TS,https://archive.org/search?query=identifier%3Ain.gazette.telangana.*
+tripura_extraordinary,IN-TR,https://archive.org/search?query=identifier%3Ain.gazette.tripura_extraordinary.*
+tripura_ordinary,IN-TR,https://archive.org/search?query=identifier%3Ain.gazette.tripura_ordinary.*
+uttarakhand,IN-UK,https://archive.org/search?query=identifier%3Ain.gazette.uttarakhand.*
+uttarakhand_daily,IN-UK,https://archive.org/search?query=identifier%3Ain.gazette.uttarakhand_daily.*
+uttarakhand_weekly,IN-UK,https://archive.org/search?query=identifier%3Ain.gazette.uttarakhand_weekly.*
+uttarpradesh,IN-UP,https://archive.org/search?query=identifier%3Ain.gazette.uttarpradesh.*
+uttarpradesh_extraordinary,IN-UP,https://archive.org/search?query=identifier%3Ain.gazette.uttarpradesh_extraordinary.*
+uttarpradesh_ordinary,IN-UP,https://archive.org/search?query=identifier%3Ain.gazette.uttarpradesh_ordinary.*

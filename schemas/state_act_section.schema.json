@@ -28,6 +28,6 @@
     "heading": {"type": ["string", "null"], "description": "The marginal note on the section's head line, when there is one (it stays in full_text too)"},
     "full_text": {"type": "string", "minLength": 1, "description": "The extracted wording, whitespace-normalised, never rewritten; a section's text starts with its head"},
     "ordinal": {"type": "integer", "minimum": 1, "description": "Position of the row in its document, from 1"},
-    "language": {"type": "string", "enum": ["en", "hi", "mixed"], "description": "The document's language"}
+    "language": {"type": "string", "enum": ["en", "hi", "bn", "pa", "gu", "or", "ta", "te", "kn", "ml", "ur", "mixed"], "description": "The document's language"}
   }
 }

@@ -1,0 +1,15 @@
+# state_act_years: State Acts whose India Code `Act Year` is truncated (e.g. "18" for 2018), keyed by the work_id the
+#   printed year gives. Read by scripts/enrich/state_acts.py, which groups the work under act_year instead.
+# Each year was read from the Act's own short title and checked against its enactment date in the same record;
+#   consulted 2026-12-18 from the India Code mirror metadata (no other source).
+#
+# Columns:
+# - work_id: the work_id built from the printed (wrong) year.
+# - act_year: the year of the Act.
+# - source_url: the record's India Code handle.
+# - note: the evidence.
+work_id,act_year,source_url,note
+in-ap/act/18/20,2018,https://www.indiacode.nic.in/handle/123456789/3848,"title ""…(Amendment) Act,2018.""; enacted 2018-05-15"
+in-mn/act/185/9,1985,https://www.indiacode.nic.in/handle/123456789/13483,"title ""…(Third Amendment) Act, 1985""; enacted 1985-04-04"
+in-od/act/196/7,1963,https://www.indiacode.nic.in/handle/123456789/13057,"title ""…(REPEAL) ACT, 1963""; enacted 1963-04-20"
+in-od/act/1798/6,1978,https://www.indiacode.nic.in/handle/123456789/5975,"title ""…(Abolition) Act, 1978""; enacted 1978-03-22; Orissa was formed in 1936"

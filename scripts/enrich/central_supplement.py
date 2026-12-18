@@ -26,6 +26,9 @@ the State Act ones are, so their text is machine-extracted too.
   and a gazette Act with neither fails the build. A gazette Act is left out
   when the corpus or the mirror already has it (same doc_type, year and number).
   The Constitution is in-central/constitution/1950/1, with no act_id.
+- v0.9.0: the Extraordinary Gazettes themselves (source egazette, from
+  archive.org's mirror of egazette.gov.in) join the same way, after the PRS
+  copies: an Act PRS also has keeps its PRS copy.
 """
 
 from __future__ import annotations
@@ -43,6 +46,7 @@ from table_files import ACTS
 from enrich import CURATED_DIR, GAZETTE_RECORDS, MIRROR_RECORDS, MIRROR_TEXTS, V050, Coverage, DerivedTable, Row, Rows, counts
 from enrich.acts import act_id_for
 from enrich.dates import MONTHS, iso_date
+from enrich.state_acts import GAZETTE_SOURCE as STATE_GAZETTE_SOURCE
 from enrich.state_acts import INT32, PROVENANCE, STRING, doc_type, grouped_works, work_rows
 
 FILE = "indian_central_acts_supplement.parquet"
@@ -180,7 +184,9 @@ def central_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
     texts = {t["sha256"]: t.get("text") or "" for t in tables[MIRROR_TEXTS]}
     curated = read_gazette_numbers()
     gazette: dict[tuple[str, str, str, str], Rows] = {}
-    for line in tables.get(GAZETTE_RECORDS, []):  # in SHA-256 order
+    # PRS copies first, then the eGazette ones, each in SHA-256 order: an Act both have keeps its PRS copy.
+    central = [r for r in tables.get(GAZETTE_RECORDS, []) if r["source"] != STATE_GAZETTE_SOURCE]
+    for line in sorted(central, key=lambda r: r["source"] == "egazette"):
         text = texts.get(line["sha256"], "")
         if gazette_kind(line, text) != "act" or (m := gazette_metadata(line, text, curated)) is None:
             continue

@@ -54,20 +54,39 @@ SCHEMA = pa.schema([
 ])
 
 
+# Unicode blocks of the scripts the mirror's Acts are written in, and the language each gives when it
+# has LANGUAGE_SHARE of the letters (Devanagari: Hindi; Bengali script also writes Assamese, labelled bn;
+# Arabic script here is Urdu, of Jammu and Kashmir).
+SCRIPT_BLOCKS = [("devanagari", "\u0900", "\u097f"), ("bengali", "\u0980", "\u09ff"),
+                 ("gurmukhi", "\u0a00", "\u0a7f"), ("gujarati", "\u0a80", "\u0aff"),
+                 ("oriya", "\u0b00", "\u0b7f"), ("tamil", "\u0b80", "\u0bff"), ("telugu", "\u0c00", "\u0c7f"),
+                 ("kannada", "\u0c80", "\u0cff"), ("malayalam", "\u0d00", "\u0d7f"),
+                 ("arabic", "\u0600", "\u06ff"), ("arabic", "\ufb50", "\ufdff"), ("arabic", "\ufe70", "\ufeff")]
+SCRIPT_LANGUAGES = {"devanagari": "hi", "bengali": "bn", "gurmukhi": "pa", "gujarati": "gu", "oriya": "or",
+                    "tamil": "ta", "telugu": "te", "kannada": "kn", "malayalam": "ml", "arabic": "ur"}
+LANGUAGES = ("en", *SCRIPT_LANGUAGES.values(), "mixed")
+
+
+def script_of(ch: str) -> str:
+    if ch.isascii():
+        return "latin"
+    if "À" <= ch <= "ɏ":
+        return "latin_extended"
+    return next((name for name, low, high in SCRIPT_BLOCKS if low <= ch <= high), "other")
+
+
 def letter_counts(text: str) -> Counter[str]:
-    counts: Counter[str] = Counter()
-    for ch in text:
-        if not ch.isalpha():
-            continue
-        if ch.isascii():
-            counts["latin"] += 1
-        elif "À" <= ch <= "ɏ":
-            counts["latin_extended"] += 1
-        elif "ऀ" <= ch <= "ॿ":
-            counts["devanagari"] += 1
-        else:
-            counts["other"] += 1
-    return counts
+    return Counter(script_of(ch) for ch in text if ch.isalpha())
+
+
+def language_of(counts: Counter[str]) -> str:
+    """en when Latin letters have LANGUAGE_SHARE of the letters, else the language of the script that
+    has, else mixed."""
+    letters = sum(counts.values())
+    if counts["latin"] + counts["latin_extended"] >= LANGUAGE_SHARE * letters:
+        return "en"
+    return next((SCRIPT_LANGUAGES[script] for script in SCRIPT_LANGUAGES
+                 if counts[script] >= LANGUAGE_SHARE * letters), "mixed")
 
 
 def classify_text(record: Row) -> Row:
@@ -95,9 +114,7 @@ def classify_text(record: Row) -> Row:
         status = "legacy_font"
     else:
         status = "extracted"
-        latin, devanagari = counts["latin"] + counts["latin_extended"], counts["devanagari"]
-        language = ("en" if latin >= LANGUAGE_SHARE * letters
-                    else "hi" if devanagari >= LANGUAGE_SHARE * letters else "mixed")
+        language = language_of(counts)
     return {"text_source": source, "text_status": status, "language": language,
             "is_art_348_translation": bool(ART_348.search(text))}
 

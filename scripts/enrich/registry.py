@@ -7,10 +7,13 @@ from enrich import DerivedTable
 from enrich import central_supplement as central_supplement_stage
 from enrich import central_supplement_documents as central_supplement_documents_stage
 from enrich import central_supplement_sections as central_supplement_sections_stage
+from enrich import constitution_amendments as constitution_amendments_stage
 from enrich import events as events_stage
 from enrich import judicial_events as judicial_events_stage
 from enrich import jurisdictions as jurisdictions_stage
+from enrich import regulator_instruments as regulator_instruments_stage
 from enrich import section_versions as section_versions_stage
+from enrich import state_act_amendments as state_act_amendments_stage
 from enrich import state_act_documents as state_act_documents_stage
 from enrich import state_act_sections as state_act_sections_stage
 from enrich import state_acts as state_acts_stage
@@ -26,10 +29,13 @@ DERIVED_TABLES: list[DerivedTable] = [
     section_versions_stage.TABLE,
     state_act_documents_stage.TABLE,
     state_acts_stage.TABLE,
+    state_act_amendments_stage.TABLE,
     state_act_sections_stage.TABLE,
     central_supplement_documents_stage.TABLE,
     central_supplement_stage.TABLE,
     central_supplement_sections_stage.TABLE,
+    constitution_amendments_stage.TABLE,
     subordinate_legislation_stage.TABLE,
     subordinate_texts_stage.TABLE,
+    regulator_instruments_stage.TABLE,
 ]

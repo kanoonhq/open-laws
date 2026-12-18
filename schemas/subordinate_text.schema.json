@@ -29,8 +29,8 @@
       "description": "As for State Act documents: extracted; no_text_layer (fewer than 200 non-space characters, e.g. a scanned image); legacy_font (a pre-Unicode font); extraction_failed; not_a_pdf (India Code's error page under a PDF name)"
     },
     "language": {
-      "type": ["string", "null"], "enum": ["en", "hi", "mixed", null],
-      "description": "en (Latin >= 90% of letters), hi (Devanagari >= 90%), else mixed; null unless text_status is extracted"
+      "type": ["string", "null"], "enum": ["en", "hi", "bn", "pa", "gu", "or", "ta", "te", "kn", "ml", "ur", "mixed", null],
+      "description": "en (Latin >= 90% of letters), else the language of a script with >= 90% (hi Devanagari, bn Bengali, pa Gurmukhi, gu Gujarati, or Oriya, ta Tamil, te Telugu, kn Kannada, ml Malayalam, ur Arabic), else mixed; null unless text_status is extracted"
     },
     "text_chars": {"type": ["integer", "null"], "minimum": 0, "description": "Length of text; null unless text_status is extracted"},
     "text": {"type": ["string", "null"], "description": "The whitespace-normalised extracted text; null unless text_status is extracted"},

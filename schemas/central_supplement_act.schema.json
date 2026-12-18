@@ -62,9 +62,10 @@
       "enum": [
         "india_code_mirror",
         "prs",
+        "egazette",
         "constitution"
       ],
-      "description": "Where the work comes from: the India Code mirror (v0.5.0); a Gazette of India copy hosted by PRS Legislative Research (v0.7.0: Central Acts after mid-2024); or the Ministry of Law and Justice's Constitution of India PDF (v0.7.0)"
+      "description": "Where the work comes from: the India Code mirror (v0.5.0); a Gazette of India copy hosted by PRS Legislative Research (v0.7.0: Central Acts after mid-2024); the Extraordinary Gazette of India itself, from Public Resource's archive.org mirror of egazette.gov.in (v0.9.0: Acts PRS lacks, such as Finance and Appropriation Acts); or the Ministry of Law and Justice's Constitution of India PDF (v0.7.0)"
     },
     "doc_type": {
       "type": "string",
