@@ -66,3 +66,14 @@ def test_gazette_acts_join_unless_the_mirror_or_an_earlier_gazette_has_them() ->
     assert record["gcs_link"] == f"pdfs/{'a' * 64}.pdf"  # the earliest gazette
     assert record["metadata"]["Location"] == "Haryana"
     assert gazette_groups(tables, [("IN-HR", "act", "2025", "010")]) == {}
+
+
+def test_kannada_ocr_of_the_act_number_and_a_quote_after_the_day() -> None:
+    from enrich import state_gazette as sg
+
+    text = ("KARNATAKA ACT ೫೦.5೦ OF 2025 (First Published in the Karnataka Gazette Extra-ordinary on the 9th day of "
+            "September, 2025) THE SARVAJNA KSHETRA DEVELOPMENT AUTHORITY (AMENDMENT) ACT, 2025 (Received the assent of"
+            " the Governor on the 9\" day of September, 2025) An Act further to amend ... 1. (1) This Act may be called"
+            " the Sarvajna Kshetra Development Authority (Amendment) Act, 2025.")
+    got = sg.parse(text)
+    assert (got["kind"], got["number"], got["year"], got["enacted"]) == ("act", "50", "2025", "2025-09-09")

@@ -26,7 +26,8 @@ from enrich.dates import MONTHS, iso_date
 ASSENT = re.compile(
     r"(?:received\s+the\s+assent\s+of\s+the|assented\s+to\s+by\s+the|assent\s+of\s+the)\s+"
     r"(?:Governor|President|Lieutenant\s+Governor|Lt\.?\s*Governor|Administrator)\b"
-    r"[^.;]{0,60}?(?:on\s+)?(?:the\s+)?(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:day\s+of\s+)?([A-Za-z]+)\s*,?\s*(\d{4})",
+    r"[^.;]{0,60}?(?:on\s+)?(?:the\s+)?(\d{1,2})\s*(?:st|nd|rd|th)?[\"'\u201c\u201d\u2019`]?\s*(?:day\s+of\s+)?([A-Za-z]+)"
+    r"\s*,?\s*(\d{4})",
     re.IGNORECASE)
 NUMBER = re.compile(
     r"(?P<before>.{0,24})\b(?:Act|Adhiniyam)\s*(?:No\.?|Number|Sankhya|Sankhyak)?\s*"
@@ -36,7 +37,12 @@ SHORT_TITLE = re.compile(r"(?:This|The)\s+Act\s+may\s+be\s+called\s+the\s+(.{5,2
                          re.IGNORECASE | re.DOTALL)
 ORDINANCE = re.compile(r"\bOrdinance\s*No\.?\s*[0-9IVXLC]+\s*of\s*\d{4}", re.IGNORECASE)
 ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
-HEADER_CHARS = 12000  # the formula and the number are printed at the head of the gazette
+HEADER_CHARS = 12000
+# Indic digits as ASCII ("KARNATAKA ACT No.5೦" is No. 50); OCR reads a Kannada gazette's "No." as "೫೦."
+INDIC_DIGITS = {ord(c): str(i) for block in ("०१२३४५६७८९", "೦೧೨೩೪೫೬೭೮೯", "౦౧౨౩౪౫౬౭౮౯", "০১২৩৪৫৬৭৮৯", "૦૧૨૩૪૫૬૭૮૯",
+                                              "੦੧੨੩੪੫੬੭੮੯", "୦୧୨୩୪୫୬୭୮୯", "௦௧௨௩௪௫௬௭௮௯", "൦൧൨൩൪൫൬൭൮൯")
+                for i, c in enumerate(block)}
+KANNADA_NO = re.compile(r"(\bAct\s*)೫೦\s*\.", re.IGNORECASE)  # the formula and the number are printed at the head of the gazette
 
 
 def roman(numeral: str) -> int | None:
@@ -54,7 +60,7 @@ def act_number(raw: str) -> int | None:
 def parse(text: str) -> dict:
     """{"kind": "act", number, year, title, enacted} for a gazette publishing
     one enacted Act; else {"kind": "not_an_act" | "multiple" | "no_number"}."""
-    flat = " ".join((text or "").split())
+    flat = KANNADA_NO.sub(r"\1No.", " ".join((text or "").split())).translate(INDIC_DIGITS)
     head = flat[:HEADER_CHARS]
     assent = ASSENT.search(head)
     month = MONTHS.get(assent[2].lower()) if assent else None
