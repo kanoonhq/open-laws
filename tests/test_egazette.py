@@ -43,9 +43,12 @@ def test_only_acts_are_kept() -> None:
                                        "gazette_id": "CG-DL-E-16082024-256436"}]
 
 
-def test_the_original_pdf_is_the_one_archive_org_did_not_derive() -> None:
+def test_the_original_pdf_is_preferred_else_the_one_made_from_page_images() -> None:
     metadata = {"files": [{"name": "256436_text.pdf", "source": "derivative", "sha1": "a"},
                           {"name": "256436.pdf", "source": "original", "sha1": "b"},
                           {"name": "256436.xml", "source": "original", "sha1": "c"}]}
     assert egazette.item_pdf(metadata) == ("256436.pdf", "b")
     assert egazette.item_pdf({"files": []}) is None
+    scanned = {"files": [{"name": "215637.pdf", "source": "derivative", "sha1": "d"},
+                         {"name": "215637_jpg.zip", "source": "original", "sha1": "e"}]}
+    assert egazette.item_pdf(scanned) == ("215637.pdf", "d")

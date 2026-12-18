@@ -94,9 +94,12 @@ def items(search: dict) -> list[dict]:
 
 
 def item_pdf(metadata: dict) -> tuple[str, str] | None:
-    """(file name, SHA-1) of the item's original PDF: the one archive.org did not derive."""
+    """(file name, SHA-1) of the item's PDF: the original (the gazette as
+    egazette.gov.in served it), else, for an item whose original is page
+    images (older gazettes), the PDF archive.org made from them."""
     pdfs = [f for f in metadata.get("files", []) if f.get("name", "").lower().endswith(".pdf")
-            and f.get("source") == "original"]
+            and not f["name"].lower().endswith("_text.pdf")]
+    pdfs.sort(key=lambda f: f.get("source") != "original")
     return (pdfs[0]["name"], pdfs[0]["sha1"]) if pdfs else None
 
 

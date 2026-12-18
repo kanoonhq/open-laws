@@ -46,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import extract_mirror_texts as extractor  # noqa: E402
 from crawlers.client import DEFAULT_USER_AGENT, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
-from crawlers.egazette import description_fields  # noqa: E402
+from crawlers.egazette import description_fields, item_pdf  # noqa: E402
 from crawlers.mirror import MirrorError, follow  # noqa: E402
 from enrich import state_gazette  # noqa: E402
 
@@ -87,9 +87,11 @@ def candidates(search: dict, series: dict[str, str]) -> list[dict]:
 
 
 def original(metadata: dict, suffix: str) -> tuple[str, str] | None:
-    """(name, SHA-1) of the item's first original file ending in suffix (or, for _djvu.txt, the derivative)."""
+    """(name, SHA-1) of the item's file ending in suffix: for .pdf, the
+    original, else the PDF archive.org made from page images (crawlers/egazette.item_pdf)."""
+    if suffix == ".pdf":
+        return item_pdf(metadata)
     files = [f for f in metadata.get("files", []) if f.get("name", "").lower().endswith(suffix)]
-    files = [f for f in files if suffix != ".pdf" or f.get("source") == "original"]
     return (files[0]["name"], files[0].get("sha1", "")) if files else None
 
 

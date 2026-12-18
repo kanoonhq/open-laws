@@ -28,7 +28,10 @@ the State Act ones are, so their text is machine-extracted too.
   The Constitution is in-central/constitution/1950/1, with no act_id.
 - v0.9.0: the Extraordinary Gazettes themselves (source egazette, from
   archive.org's mirror of egazette.gov.in) join the same way, after the PRS
-  copies: an Act PRS also has keeps its PRS copy.
+  copies: an Act PRS also has keeps its PRS copy. An eGazette item is an Act
+  only when its text prints "The following Act of Parliament received the
+  assent of the President ..." and its number parses; other Legislative
+  Department notices are left out without failing the build.
 """
 
 from __future__ import annotations
@@ -55,6 +58,10 @@ DOCUMENTS_FILE = "indian_central_act_supplement_documents.parquet"
 CENTRAL = "IN-CENTRAL"
 ACT_NUMBER = re.compile(r"(\d+)\s+OF\s+(\d{4})", re.IGNORECASE)
 MIRROR_SOURCE = "india_code_mirror"
+EGAZETTE_SOURCE = "egazette"
+# An Extraordinary Gazette publishing an Act of Parliament prints this formula; the Legislative
+# Department's other notices (commencement, Hindi translations of Bills) do not.
+PUBLISHED_ACT = re.compile(r"following\s+Act\s+of\s+Parliament\s+received\s+the\s+assent", re.IGNORECASE)
 GAZETTE_NUMBERS_CSV = "gazette_act_numbers.csv"
 # The Act's number in the gazette header (before "BE it enacted"): "(NO. 12 OF 2023)",
 # or "No. 12 of 2025", which the "AS PASSED BY THE HOUSES" overlay of a Bill
@@ -141,6 +148,8 @@ def gazette_metadata(line: Row, text: str, curated: Mapping[str, tuple[str, str]
         year, number = numbered
     elif found:
         number, year = found[1], found[2]
+    elif line["source"] == EGAZETTE_SOURCE:
+        return None  # an eGazette item is only an Act when its own text says so
     else:
         raise ValueError(f"gazette Act {line['title']} ({line['sha256']}): no Act number in its text; "
                          f"add it to curated/{GAZETTE_NUMBERS_CSV}")
@@ -186,8 +195,10 @@ def central_works(tables: Mapping[str, Rows]) -> list[tuple[str, str, Rows]]:
     gazette: dict[tuple[str, str, str, str], Rows] = {}
     # PRS copies first, then the eGazette ones, each in SHA-256 order: an Act both have keeps its PRS copy.
     central = [r for r in tables.get(GAZETTE_RECORDS, []) if r["source"] != STATE_GAZETTE_SOURCE]
-    for line in sorted(central, key=lambda r: r["source"] == "egazette"):
+    for line in sorted(central, key=lambda r: r["source"] == EGAZETTE_SOURCE):
         text = texts.get(line["sha256"], "")
+        if line["source"] == EGAZETTE_SOURCE and not PUBLISHED_ACT.search(" ".join(text[:20000].split())):
+            continue
         if gazette_kind(line, text) != "act" or (m := gazette_metadata(line, text, curated)) is None:
             continue
         key = (CENTRAL, m["Doc Type"], m["Act Year"], m["Act Number"])
