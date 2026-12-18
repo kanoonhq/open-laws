@@ -8,7 +8,8 @@ and downloads.
 
 Steps, resumable (the client caches every response):
   1. the search API: the items of every series in curated/state_gazettes.csv
-     dated from --since whose description names a Law, Legislative or
+     dated from --since (or, per State, --since-file; an undated series by
+     its description's Year) whose description names a Law, Legislative or
      Parliamentary Affairs department or an Act number (the departments that
      publish Acts), or whose subject or title names an Act;
   2. each candidate's metadata and archive.org's OCR text ({name}_djvu.txt),
@@ -29,7 +30,7 @@ Output in --cache-dir (default .cache/state_gazettes):
   texts/{sha256}.json
 
 Usage:
-  python scripts/crawlers/state_gazettes.py [--since 2024-01-01] [--limit N]
+  python scripts/crawlers/state_gazettes.py [--since 2024-01-01] [--since-file since.json] [--limit N]
 """
 
 from __future__ import annotations
@@ -38,7 +39,9 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -53,35 +56,67 @@ from enrich import state_gazette  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 SERIES_CSV = ROOT / "curated" / "state_gazettes.csv"
 SEARCH_URL = "https://archive.org/advancedsearch.php"
-QUERY = ('collection:gazetteofindia AND date:[{since} TO 9999-12-31] AND ({series}) AND '
+QUERY = ('collection:gazetteofindia AND {dates}({series}) AND '
          '(description:"Legislative" OR description:"Legislation" OR description:"Law Department" '
          'OR description:"Law and" OR description:"Law," OR description:"Parliamentary Affairs" '
          'OR description:"Act No" OR title:"Act No" OR title:act OR description:"Document Type: Act")')
 ROWS = 100000
+SERIES_PER_SEARCH = 12
+
+
+YEAR = re.compile(r"\bYear:\s*(\d{4})")
 
 
 def read_series(path: Path = SERIES_CSV) -> dict[str, str]:
+    return {r["series"]: r["code"] for r in series_rows(path)}
+
+
+def undated_series(path: Path = SERIES_CSV) -> set[str]:
+    """Series whose items carry no date, only a Year in their description."""
+    return {r["series"] for r in series_rows(path) if r["dated"] == "no"}
+
+
+def series_rows(path: Path) -> list[dict]:
     body = [line for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
-    return {r["series"]: r["code"] for r in csv.DictReader(body)}
+    return list(csv.DictReader(body))
 
 
-def search_url(since: str, series: list[str]) -> str:
+def search_urls(since: dict[str, str], series: list[str], undated: set[str] = frozenset()) -> list[str]:
+    """One search per first gazette date (since: series -> date), the API refusing one long query; an
+    undated series is searched whole and candidates() keeps its items by the description's Year."""
+    groups: dict[str | None, list[str]] = {}
+    for s in series:
+        groups.setdefault(None if s in undated else since[s], []).append(s)
+    return [search_url(date, names[i:i + SERIES_PER_SEARCH])
+            for date, names in sorted(groups.items(), key=lambda g: g[0] or "")
+            for i in range(0, len(names), SERIES_PER_SEARCH)]
+
+
+def search_url(since: str | None, series: list[str]) -> str:
     ids = " OR ".join(f"identifier:in.gazette.{s}.*" for s in series)
-    params = [("q", QUERY.format(since=since, series=ids)), ("fl[]", "identifier"), ("fl[]", "date"),
+    dates = f"date:[{since} TO 9999-12-31] AND " if since else ""
+    params = [("q", QUERY.format(dates=dates, series=ids)), ("fl[]", "identifier"), ("fl[]", "date"),
               ("fl[]", "description"), ("fl[]", "title"), ("sort[]", "identifier asc"), ("rows", str(ROWS)),
               ("output", "json")]
     return f"{SEARCH_URL}?{urlencode(params)}"
 
 
-def candidates(search: dict, series: dict[str, str]) -> list[dict]:
+def candidates(search: dict, series: dict[str, str], since: dict[str, str] | None = None) -> list[dict]:
     out = []
     for doc in search["response"]["docs"]:
         name = doc["identifier"].split(".")[2]
         if name not in series:
             continue
-        fields = description_fields(doc.get("description") or "")
+        description = " ".join(doc["description"]) if isinstance(doc.get("description"), list) else (
+            doc.get("description") or "")
+        fields = description_fields(description)
+        date = str(doc.get("date", ""))[:10]
+        if not date and (year := YEAR.search(description)):
+            if since and year[1] < since[name][:4]:
+                continue
+            date = year[1]
         out.append({"identifier": doc["identifier"], "series": name, "jurisdiction": series[name],
-                    "date": str(doc.get("date", ""))[:10],
+                    "date": date,
                     "subject": fields.get("Subject") or doc.get("title") or ""})
     return out
 
@@ -108,33 +143,44 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fetch State Acts from the State Gazette mirror.")
     parser.add_argument("--cache-dir", type=Path, default=ROOT / ".cache" / "state_gazettes")
     parser.add_argument("--since", default="2024-01-01", help="first gazette date (YYYY-MM-DD)")
+    parser.add_argument("--since-file", type=Path,
+                        help="JSON {jurisdiction code: first gazette date}, overriding --since per State "
+                             "(e.g. the end of each State's India Code mirror coverage)")
     parser.add_argument("--limit", type=int, help="classify at most this many candidates (a trial run)")
+    parser.add_argument("--workers", type=int, default=4, help="candidates processed at once (the client "
+                        "still sends at most 2 requests at a time to any one host)")
     parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT)
     args = parser.parse_args(argv)
     series = read_series()
+    by_code = json.loads(args.since_file.read_text(encoding="utf-8")) if args.since_file else {}
+    since = {s: by_code.get(code, args.since) for s, code in series.items()}
     client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent)
-    page = client.get(search_url(args.since, sorted(series)))
-    if page.status != 200:
-        print(f"search: HTTP {page.status}")
-        return 1
-    found = candidates(json.loads(page.body), series)[:args.limit]
+    found = []
+    for url in search_urls(since, sorted(series), undated_series()):
+        page = client.get(url)
+        if page.status != 200:
+            print(f"search: HTTP {page.status}")
+            return 1
+        found += candidates(json.loads(page.body), series, since)
+    found = sorted({c["identifier"]: c for c in found}.values(), key=lambda c: c["identifier"])[:args.limit]
     texts = args.cache_dir / "texts"
     texts.mkdir(parents=True, exist_ok=True)
     pdf_extractor, engine = extractor.extractor_version(), extractor.ocr_engine()
-    classified, acts, failed = [], [], 0
-    for item in found:
+
+    def process(item: dict) -> tuple[dict, dict | None]:
+        """(candidate line, Act line or None) of one candidate."""
+        entry = None
         try:
             meta = client.get(f"https://archive.org/metadata/{item['identifier']}")
             metadata = json.loads(meta.body) if meta.status == 200 else {}
             djvu = original(metadata, "_djvu.txt")
             if djvu is None:
-                classified.append({**item, "kind": "no_text"})
-                continue
+                return {**item, "kind": "no_text"}, None
             _, body, _, _ = download(client, item["identifier"], djvu[0])
             verdict = state_gazette.parse(body.read_text(encoding="utf-8", errors="replace"))
-            classified.append({**item, **{k: verdict[k] for k in ("kind", "number", "year") if k in verdict}})
+            line = {**item, **{k: verdict[k] for k in ("kind", "number", "year") if k in verdict}}
             if verdict["kind"] != "act":
-                continue
+                return line, None
             entry = {"jurisdiction": item["jurisdiction"], "identifier": item["identifier"], "date": item["date"],
                      "title": item["subject"], "source": "state_gazette",
                      "listing_url": f"https://archive.org/details/{item['identifier']}"}
@@ -145,13 +191,9 @@ def main(argv: list[str] | None = None) -> int:
             if hashlib.sha1(body.read_bytes()).hexdigest() != pdf[1]:
                 raise RetryExhausted(f"SHA-1 mismatch: archive.org lists {pdf[1]}")
         except (RetryExhausted, RobotsDisallowed, MirrorError, ValueError) as exc:
-            if classified and classified[-1]["identifier"] == item["identifier"] and classified[-1]["kind"] == "act":
-                failed += 1
-                acts.append({**entry, "ok": False, "error": str(exc)})
-            else:
-                classified.append({**item, "kind": "no_text", "error": str(exc)})
-            continue
-        acts.append({**entry, "pdf_url": url, "ok": True, "sha256": sha256, "retrieved_at": retrieved})
+            if entry is not None:
+                return line, {**entry, "ok": False, "error": str(exc)}
+            return {**item, "kind": "no_text", "error": str(exc)}, None
         path = texts / f"{sha256}.json"
         if not path.exists():
             record = extractor.extract(body, sha256, pdf_extractor)
@@ -160,6 +202,15 @@ def main(argv: list[str] | None = None) -> int:
             if extractor.needs_script_ocr(record):
                 record = extractor.with_script_ocr(body, record, engine)
             extractor.write_json(path, record)
+        return line, {**entry, "pdf_url": url, "ok": True, "sha256": sha256, "retrieved_at": retrieved}
+
+    classified, acts = [], []
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        for line, act in pool.map(process, found):
+            classified.append(line)
+            if act is not None:
+                acts.append(act)
+    failed = sum(not a["ok"] for a in acts)
     for name, lines in (("candidates.jsonl", classified), ("acts.jsonl", acts)):
         (args.cache_dir / name).write_text(
             "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines), encoding="utf-8")

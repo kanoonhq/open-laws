@@ -41,6 +41,7 @@ import html
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
@@ -52,14 +53,21 @@ from crawlers.mirror import MirrorError, follow  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SEARCH_URL = "https://archive.org/advancedsearch.php"
-QUERY = ('collection:gazetteofindia AND identifier:in.gazette.central.e.* '
-         'AND description:"Legislative Department" AND date:[{since} TO 9999-12-31]')
+# Extraordinary Gazettes of India: in.gazette.central.e.* (eGazette, 2016 on) and in.gazette.e.* (the older
+# scans, 1950-2017, whose descriptions name the Ministry of Law but no department).
+QUERY = ('collection:gazetteofindia AND (identifier:in.gazette.central.e.* OR identifier:in.gazette.e.*) '
+         'AND (description:"Legislative Department" OR description:"Ministry of Law") '
+         'AND date:[{since} TO 9999-12-31]')
 ROWS = 10000
 FIELD = re.compile(r"(Date|Ministry|Department|Subject|Office|Gazette ID):\s*(.*?)\s*"
                    r"(?=(?:Date|Ministry|Department|Subject|Office|Gazette Source|Gazette ID):|$)")
 EGAZETTE_URL = re.compile(r"https?://(?:www\.)?egazette\.gov\.in/\S+?\.pdf", re.IGNORECASE)
-ACT = re.compile(r"\bact\b", re.IGNORECASE)
-NOT_AN_ACT = re.compile(r"ordinance|\bbill\b|\border\b|\brules?\b|regulations?\b|notification|corrigend",
+# A subject naming an Act by its title and year ("The X Act, 2025", "... Act 2025 No. 28 of 2025") or
+# the publication formula. Not the word "Regulation" alone: it is in Act titles ("Banking Regulation
+# (Amendment) Act"); notices citing an Act ("In exercise of the powers conferred by ... Act") lack the year.
+ACT = re.compile(r"\bAct\b[\s,.]*(?:\d{4}|\(No\.)|following\s+Act\s+of\s+Parliament", re.IGNORECASE)
+NOT_AN_ACT = re.compile(r"ordinance|\bbill\b|corrigend|translation|authoritative\s+text|notification|\border\b|"
+                        r"\brules\b|in\s+exercise|in\s+pursuance|powers\s+conferred|whereas|declaration",
                         re.IGNORECASE)
 
 
@@ -110,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, help="fetch at most this many PDFs (a trial run)")
     parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT)
     parser.add_argument("--no-ocr", action="store_true", help="do not OCR PDFs without a text layer")
+    parser.add_argument("--workers", type=int, default=4, help="items fetched at once (at most 2 requests at a "
+                        "time to any one host)")
     args = parser.parse_args(argv)
     client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent)
     page = client.get(search_url(args.since))
@@ -121,8 +131,8 @@ def main(argv: list[str] | None = None) -> int:
     texts.mkdir(parents=True, exist_ok=True)
     pdf_extractor = extractor.extractor_version()
     engine = None if args.no_ocr else extractor.ocr_engine()
-    failed, lines = 0, []
-    for act in acts:
+
+    def fetch(act: dict) -> dict:
         page_url = f"https://archive.org/details/{act['identifier']}"
         entry = {"year": int(act["date"][:4]), "title": act["subject"], "source": "egazette",
                  "listing_url": page_url, "gazette_id": act["gazette_id"], "date": act["date"]}
@@ -146,16 +156,18 @@ def main(argv: list[str] | None = None) -> int:
             if hashlib.sha1(body.read_bytes()).hexdigest() != sha1:
                 raise RetryExhausted(f"SHA-1 mismatch: archive.org lists {sha1}")
         except (RetryExhausted, RobotsDisallowed, MirrorError, ValueError) as exc:
-            failed += 1
-            lines.append({**entry, "ok": False, "error": str(exc)})
-            continue
-        lines.append({**entry, "ok": True, "sha256": response.sha256, "retrieved_at": response.retrieved_at})
+            return {**entry, "ok": False, "error": str(exc)}
         path = texts / f"{response.sha256}.json"
         if not path.exists():
             record = extractor.extract(body, response.sha256, pdf_extractor)
             if engine is not None and extractor.needs_ocr(record):
                 record = extractor.with_ocr(body, record, engine)
             extractor.write_json(path, record)
+        return {**entry, "ok": True, "sha256": response.sha256, "retrieved_at": response.retrieved_at}
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        lines = list(pool.map(fetch, acts))
+    failed = sum(not line["ok"] for line in lines)
     (args.cache_dir / "acts.jsonl").write_text(
         "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines), encoding="utf-8")
     print(f"{len(acts)} gazetted Acts since {args.since}: {len(acts) - failed} fetched, {failed} failed.")

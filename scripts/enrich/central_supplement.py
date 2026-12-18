@@ -59,9 +59,12 @@ CENTRAL = "IN-CENTRAL"
 ACT_NUMBER = re.compile(r"(\d+)\s+OF\s+(\d{4})", re.IGNORECASE)
 MIRROR_SOURCE = "india_code_mirror"
 EGAZETTE_SOURCE = "egazette"
-# An Extraordinary Gazette publishing an Act of Parliament prints this formula; the Legislative
+# An Extraordinary Gazette publishing an Act of Parliament prints the publication formula; the Legislative
 # Department's other notices (commencement, Hindi translations of Bills) do not.
-PUBLISHED_ACT = re.compile(r"following\s+Act\s+of\s+Parliament\s+received\s+the\s+assent", re.IGNORECASE)
+# OCR can interleave the Hindi page's words ("Act of Parliament (Saka) received") or lose the formula;
+# the enacting clause is then the evidence.
+PUBLISHED_ACT = re.compile(r"Act\s+of\s+Parliament.{0,60}?received\s+the\s+assent|BE\s+it\s+enacted\s+by\s+Parliament",
+                           re.IGNORECASE)
 GAZETTE_NUMBERS_CSV = "gazette_act_numbers.csv"
 # The Act's number in the gazette header (before "BE it enacted"): "(NO. 12 OF 2023)",
 # or "No. 12 of 2025", which the "AS PASSED BY THE HOUSES" overlay of a Bill

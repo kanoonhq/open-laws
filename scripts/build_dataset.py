@@ -39,6 +39,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from crawlers.mirror import META_FILES, is_state
 from enrich import BUILD_INFO, GAZETTE_RECORDS, MIRROR_RECORDS, MIRROR_TEXTS, Coverage, Rows
+from enrich.commencements import COMMENCEMENT_NOTICES
 from enrich.regulator_instruments import REGULATOR_ITEMS, REGULATOR_TEXTS
 from enrich import acts as acts_stage
 from enrich import footnotes as footnotes_stage
@@ -130,6 +131,17 @@ def read_gazette(gazette_dirs: list[Path]) -> dict[str, Rows]:
 
 
 DEFAULT_REGULATORS_DIR = ROOT / ".cache" / "regulators"
+DEFAULT_COMMENCEMENTS_DIR = ROOT / ".cache" / "commencements"
+
+
+def read_commencements(commencements_dir: Path) -> dict[str, Rows]:
+    """The ok lines of notices.jsonl (scripts/crawlers/commencements.py). A missing dir gives an
+    empty commencement_notifications table."""
+    path = commencements_dir / "notices.jsonl"
+    if not path.exists():
+        return {COMMENCEMENT_NOTICES: []}
+    lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return {COMMENCEMENT_NOTICES: [r for r in lines if r.get("ok")]}
 
 
 def read_regulators(regulators_dir: Path) -> dict[str, Rows]:
@@ -164,6 +176,7 @@ def run_stages(inputs: dict[str, Rows], timestamp: str) -> tuple[dict[str, Rows]
               BUILD_INFO: [{"export_timestamp": timestamp, "version": VERSION}],
               MIRROR_RECORDS: inputs[MIRROR_RECORDS], GAZETTE_RECORDS: inputs[GAZETTE_RECORDS],
               REGULATOR_ITEMS: inputs.get(REGULATOR_ITEMS, []), REGULATOR_TEXTS: inputs.get(REGULATOR_TEXTS, []),
+              COMMENCEMENT_NOTICES: inputs.get(COMMENCEMENT_NOTICES, []),
               MIRROR_TEXTS: sorted({t["sha256"]: t for t in [*inputs[MIRROR_TEXTS], *inputs["gazette_texts"]]}.values(),
                                    key=lambda t: t["sha256"])}
     stage_coverages = [acts_cov, fn_cov, map_cov]
@@ -195,7 +208,7 @@ def write_table(name: str, rows: Rows, output_dir: Path, max_file_bytes: int) ->
         shutil.rmtree(parts_dir)
     write_parquet(rows, OUTPUT_SCHEMAS[name], path)
     partition = PARTITIONS.get(name)
-    if partition is None or path.stat().st_size <= max_file_bytes:
+    if partition is None or not rows or path.stat().st_size <= max_file_bytes:  # no rows: no parts to write
         return {name: len(rows)}
     path.unlink()
     parts: dict[str, Rows] = {}
@@ -253,13 +266,15 @@ def build_manifest(tables: dict[str, Rows], coverage: Coverage, output_dir: Path
 
 def build(input_dir: Path, output_dir: Path, timestamp: str, mirror_dir: Path,
           max_file_bytes: int = MAX_FILE_BYTES, gazette_dirs: list[Path] | None = None,
-          regulators_dir: Path = DEFAULT_REGULATORS_DIR) -> dict[str, Any]:
+          regulators_dir: Path = DEFAULT_REGULATORS_DIR,
+          commencements_dir: Path = DEFAULT_COMMENCEMENTS_DIR) -> dict[str, Any]:
     """Build every output file into output_dir; returns the manifest."""
     if input_dir.resolve() == output_dir.resolve():
         raise ValueError("--output-dir must differ from --input-dir (inputs are frozen)")
     gazette = read_gazette(gazette_dirs if gazette_dirs is not None else DEFAULT_GAZETTE_DIRS)
     tables, coverage = run_stages({**read_inputs(input_dir), **read_mirror(mirror_dir), **gazette,
-                                   **read_regulators(regulators_dir)}, timestamp)
+                                   **read_regulators(regulators_dir), **read_commencements(commencements_dir)},
+                                  timestamp)
     output_dir.mkdir(parents=True, exist_ok=True)
     written: dict[str, int] = {}
     for name in OUTPUT_SCHEMAS:
@@ -296,6 +311,9 @@ def main() -> int:
     parser.add_argument("--regulators-dir", type=Path, default=DEFAULT_REGULATORS_DIR,
                         help="items.jsonl + texts/ of regulators' gazetted instruments (default .cache/regulators; "
                              "missing: an empty regulator_instruments table)")
+    parser.add_argument("--commencements-dir", type=Path, default=DEFAULT_COMMENCEMENTS_DIR,
+                        help="notices.jsonl of commencement notifications (default .cache/commencements; missing: "
+                             "an empty commencement_notifications table)")
     parser.add_argument("--timestamp", help="ISO 8601 export_timestamp (fixes the output bytes)")
     parser.add_argument("--max-file-bytes", type=int, default=MAX_FILE_BYTES,
                         help="partition a partitionable table whose file exceeds this size (default 50 MB)")
@@ -303,7 +321,7 @@ def main() -> int:
     timestamp = args.timestamp or default_timestamp(args.input_dir)
     datetime.fromisoformat(timestamp)  # reject a malformed --timestamp early
     manifest = build(args.input_dir, args.output_dir, timestamp, args.mirror_dir, args.max_file_bytes,
-                     args.gazette_dirs, args.regulators_dir)
+                     args.gazette_dirs, args.regulators_dir, args.commencements_dir)
     print(f"✅ Built {VERSION} into {args.output_dir}: {manifest['total_acts']:,} Acts, "
           f"{manifest['total_sections']:,} sections, {manifest['total_footnotes']:,} footnotes, "
           f"{manifest['total_mappings']:,} mappings")

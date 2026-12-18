@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkSectionVersion",
+  "description": "One dated version of a section of a State Act or Central supplement Act that an amending Act in the dataset changes or repeals",
+  "type": "object",
+  "required": [
+    "id", "work_id", "jurisdiction", "text_basis", "section_key", "section_number", "version_number", "valid_from",
+    "valid_to", "earliest_from", "status", "text_status", "heading", "full_text", "last_text_version",
+    "amendment_clause_ids", "clauses_since_text", "unplaced_amendments", "change_summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "description": "{work_id}:{section_key}:v{version_number}"},
+    "work_id": {"type": "string"},
+    "jurisdiction": {"type": "string", "pattern": "^IN-[A-Z]+$"},
+    "text_basis": {"type": "string", "enum": ["as_enacted", "consolidated"]},
+    "section_key": {"type": "string", "minLength": 1},
+    "section_number": {"type": ["string", "null"]},
+    "version_number": {"type": "integer", "minimum": 1},
+    "valid_from": {"type": ["string", "null"], "format": "date", "description": "Null when the change's commencement is not known"},
+    "valid_to": {"type": ["string", "null"], "format": "date"},
+    "earliest_from": {"type": ["string", "null"], "format": "date", "description": "The amending Act's enactment date: the change cannot predate it"},
+    "status": {"type": "string", "enum": ["in_force", "omitted", "repealed"]},
+    "text_status": {"type": "string", "enum": ["as_enacted", "substituted", "inserted", "amended_not_reconstructed", "omitted", "consolidated", "not_available", "repealed"]},
+    "heading": {"type": ["string", "null"]},
+    "full_text": {"type": ["string", "null"]},
+    "last_text_version": {"type": ["integer", "null"], "description": "The latest version up to this one that has text"},
+    "amendment_clause_ids": {"type": "array", "items": {"type": "string"}, "description": "amendment_clauses ids opening this version"},
+    "clauses_since_text": {"type": "array", "items": {"type": "string"}, "description": "Clauses applied since last_text_version (empty when this version has text)"},
+    "unplaced_amendments": {"type": "array", "items": {"type": "string"}, "description": "The work's clauses naming no section that may predate valid_to"},
+    "change_summary": {"type": ["string", "null"]}
+  }
+}

@@ -30,6 +30,7 @@ MIRROR_DIR = Path(__file__).resolve().parent / "fixtures" / "mirror"
 # Hand-made gazette inputs (v0.7.0): acts.jsonl + texts/{sha256}.json per source.
 GAZETTE_DIRS = [Path(__file__).resolve().parent / "fixtures" / "gazette" / name for name in ("prs", "constitution")]
 REGULATORS_DIR = Path(__file__).resolve().parent / "fixtures" / "regulators"
+COMMENCEMENTS_DIR = Path(__file__).resolve().parent / "fixtures" / "commencements"
 BUILD = ROOT / "scripts" / "build_dataset.py"
 VALIDATE = ROOT / "scripts" / "validate.py"
 FIXED_TIMESTAMP = "2026-01-01T00:00:00+00:00"
@@ -73,7 +74,8 @@ def run_build(
     return subprocess.run(
         [sys.executable, str(BUILD), "--input-dir", str(input_dir), "--output-dir", str(output_dir),
          "--mirror-dir", str(mirror_dir), "--timestamp", timestamp, *gazette,
-         "--regulators-dir", str(REGULATORS_DIR), *(extra_args or [])],
+         "--regulators-dir", str(REGULATORS_DIR), "--commencements-dir", str(COMMENCEMENTS_DIR),
+         *(extra_args or [])],
         check=check, capture_output=True, text=True,
     )
 

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CentralActIndex",
+  "description": "One Act of Parliament number (1950 on), up to the highest number the dataset holds for its year, present or missing",
+  "type": "object",
+  "required": ["id", "act_year", "act_number", "status", "work_id", "title", "table"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^A[0-9]{4}-[0-9]+$"},
+    "act_year": {"type": "integer", "minimum": 1950},
+    "act_number": {"type": "integer", "minimum": 1},
+    "status": {"type": "string", "enum": ["present", "missing"]},
+    "work_id": {"type": ["string", "null"], "description": "The Act's work_id when present"},
+    "title": {"type": ["string", "null"]},
+    "table": {"type": ["string", "null"], "enum": ["indian_central_acts", "indian_central_acts_supplement", null]}
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CommencementNotification",
+  "description": "One appointment, in an Extraordinary Gazette of India notice, of the date on which a Central Act or some of its provisions come into force",
+  "type": "object",
+  "required": [
+    "id",
+    "gazette_date",
+    "gazette_id",
+    "ministry",
+    "act_citation",
+    "act_year",
+    "work_id",
+    "commencement_date",
+    "provisions",
+    "whole_act",
+    "sections",
+    "except_sections",
+    "territory",
+    "listing_url",
+    "text_url",
+    "text_sha256"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "{archive.org identifier}:{n}"
+    },
+    "gazette_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "gazette_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ministry": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "act_citation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The Act whose section 1 empowers the notice, as cited"
+    },
+    "act_year": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "work_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The Central Act (corpus or supplement), when resolved"
+    },
+    "commencement_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "provisions": {
+      "type": "string",
+      "description": "What comes into force, as printed"
+    },
+    "whole_act": {
+      "type": "boolean"
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "except_sections": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "territory": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The State or Union territory the appointment is limited to"
+    },
+    "listing_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "text_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "text_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

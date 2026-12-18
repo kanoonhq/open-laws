@@ -50,11 +50,21 @@ BASE = re.compile(r"^(?:the\s+)?(.+?)\s*\((?:[\w ,\-]*\s)?(?:amendment|amending|
 TRAILING_YEAR = re.compile(r",?\s*\d{4}.*$")
 
 
+# Spellings that changed with renamings or transliteration; a citation may use either.
+VARIANTS = [(re.compile(r"\bwakf\b"), "waqf"), (re.compile(r"\borissa\b"), "odisha"),
+            (re.compile(r"\bgauhati\b"), "guwahati"), (re.compile(r"\bpondicherry\b"), "puducherry"),
+            (re.compile(r"\buttaranchal\b"), "uttarakhand"), (re.compile(r"\bco ?- ?operative\b"), "cooperative")]
+
+
 def name_key(name: str) -> str:
     text = name.lower().replace("&", " and ")
+    for pattern, spelling in VARIANTS:
+        text = pattern.sub(spelling, text)
     text = re.sub(r"\bthe\b", " ", text)
     text = re.sub(r"[^a-z0-9 ]+", " ", text)
-    return " ".join(re.sub(r"\b\d{4}\b", " ", text).split())
+    key = " ".join(re.sub(r"\b\d{4}\b", " ", text).split())
+    # "Code of Criminal Procedure (Amendment) Act" cites the "Code of Criminal Procedure"
+    return re.sub(r"\b(code|regulation|adhiniyam) act$", r"\1", key)
 
 
 def title_key(title: str | None) -> str:

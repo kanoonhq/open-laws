@@ -52,3 +52,12 @@ def test_the_original_pdf_is_preferred_else_the_one_made_from_page_images() -> N
     scanned = {"files": [{"name": "215637.pdf", "source": "derivative", "sha1": "d"},
                          {"name": "215637_jpg.zip", "source": "original", "sha1": "e"}]}
     assert egazette.item_pdf(scanned) == ("215637.pdf", "d")
+
+
+def test_act_titles_naming_regulation_are_acts_and_notices_citing_an_act_are_not():
+    assert egazette.is_act("The Promotion and Regulation of Online Gaming Act 2025")
+    assert egazette.is_act("THE BANKING REGULATION (AMENDMENT) ACT, 2020.")
+    assert egazette.is_act("The following Act of Parliament received the assent of the President on the 24th September")
+    assert not egazette.is_act("In pursuance of section 67 of the Representation of the People Act")
+    assert not egazette.is_act("The translation in Hindi of the following namely The Company Amend. Act 2019")
+    assert not egazette.is_act("The Telecommunications Bill, 2023")

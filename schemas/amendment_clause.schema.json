@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AmendmentClause",
+  "description": "One operative clause of an amending Act (State or Central): the Act and section it changes, how, and from when",
+  "type": "object",
+  "required": [
+    "id",
+    "amending_work_id",
+    "amending_jurisdiction",
+    "amending_title",
+    "amending_enactment_date",
+    "commencement_basis",
+    "commencement_date",
+    "effective_date",
+    "effective_basis",
+    "commencement_notification_id",
+    "clause_number",
+    "clause_section",
+    "target_citation",
+    "target_work_id",
+    "target_jurisdiction",
+    "target_section",
+    "target_unit",
+    "operation",
+    "whole_section",
+    "new_section",
+    "new_text",
+    "clause_text"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^in-[a-z]+/[a-z]+/[0-9]+/[0-9a-z]+:cl:[0-9]+$",
+      "description": "{amending work_id}:cl:{n}"
+    },
+    "amending_work_id": {
+      "type": "string"
+    },
+    "amending_jurisdiction": {
+      "type": "string",
+      "pattern": "^IN-[A-Z]+$"
+    },
+    "amending_title": {
+      "type": "string"
+    },
+    "amending_enactment_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "commencement_basis": {
+      "type": "string",
+      "enum": [
+        "at_once",
+        "date",
+        "notified",
+        "no_clause",
+        "unknown"
+      ],
+      "description": "How the amending Act's own commencement clause brings it into force"
+    },
+    "commencement_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "The date the clause states, when it states one"
+    },
+    "effective_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "The stated date (commencement_clause), the enactment date (assent: at once or no clause), or the date of the earliest commencement notification covering the clause (notification); null otherwise"
+    },
+    "effective_basis": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "commencement_clause",
+        "assent",
+        "notification",
+        null
+      ]
+    },
+    "commencement_notification_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The commencement_notifications row giving effective_date, when one does"
+    },
+    "clause_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "clause_section": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The amending Act's section holding the clause; null for an act-level row"
+    },
+    "target_citation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The amended Act as cited; null when the clause cites none and no principal Act is known"
+    },
+    "target_work_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The amended work (State, Central corpus or supplement), when resolved"
+    },
+    "target_jurisdiction": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^IN-[A-Z]+$"
+    },
+    "target_section": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Section number (upper case), or the Schedule named ('fifth schedule')"
+    },
+    "target_unit": {
+      "type": "string",
+      "enum": [
+        "section",
+        "schedule",
+        "other",
+        "act"
+      ]
+    },
+    "operation": {
+      "type": "string",
+      "enum": [
+        "amendment",
+        "substitution",
+        "insertion",
+        "omission",
+        "renumbering",
+        "repeal",
+        "validation"
+      ]
+    },
+    "whole_section": {
+      "type": "boolean",
+      "description": "The clause substitutes, inserts or omits whole sections"
+    },
+    "new_section": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "For a whole-section clause, the section number it creates or replaces"
+    },
+    "new_text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "For a whole substitution or insertion, the text after 'namely'"
+    },
+    "clause_text": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The clause as printed (OCR or text layer); null for an act-level row"
+    }
+  }
+}
