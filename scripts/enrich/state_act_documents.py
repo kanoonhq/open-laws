@@ -33,6 +33,8 @@ from enrich import MIRROR_TEXTS, V040, Coverage, DerivedTable, Row, Rows, counts
 from enrich import segment as segmenter
 from enrich.state_acts import BOOL, DOCUMENTS_FILE, INT32, PROVENANCE, STRING, dspace_item, provenance, state_works
 
+ARCHIVE_OCR = "archive.org OCR"  # scripts/extract_mirror_texts.py ARCHIVE_OCR: the Internet Archive's own OCR
+
 FILE = DOCUMENTS_FILE
 # Producer/creator names of OCR software: the text layer came from OCR.
 OCR_SOFTWARE = re.compile(
@@ -100,7 +102,7 @@ def classify_text(record: Row) -> Row:
     if not text.strip():
         source = "none"
     elif (record.get("ocr") or {}).get("used"):
-        source = "tesseract_ocr"
+        source = "archive_org_ocr" if record["ocr"]["engine"] == ARCHIVE_OCR else "tesseract_ocr"
     elif OCR_SOFTWARE.search(f"{record.get('producer') or ''} {record.get('creator') or ''}"):
         source = "ocr_layer"
     else:
@@ -123,6 +125,8 @@ def extractor_of(record: Row) -> str | None:
     """The tool that produced the record's text: the OCR engine and language
     when OCR text was used, else the text-layer extractor."""
     ocr = record.get("ocr") or {}
+    if ocr.get("used") and ocr["engine"] == ARCHIVE_OCR:
+        return ARCHIVE_OCR
     return f"{ocr['engine']} ({ocr['lang']}, {ocr['dpi']} dpi)" if ocr.get("used") else record.get("extractor")
 
 

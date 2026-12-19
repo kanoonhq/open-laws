@@ -21,8 +21,8 @@
     "creator": {"type": ["string", "null"], "description": "PDF Creator from the text record"},
     "extractor": {"type": ["string", "null"], "description": "Text extractor and version (e.g. pdftotext 26.11.0), from the text record"},
     "text_source": {
-      "type": "string", "enum": ["born_digital", "ocr_layer", "tesseract_ocr", "none"],
-      "description": "tesseract_ocr when the PDF had no usable text layer and the text is this project's OCR of the page images (tesseract, English, mean word confidence >= 70); ocr_layer when the producer or creator names OCR software, born_digital when the text layer is otherwise non-empty, none when there is no text"
+      "type": "string", "enum": ["born_digital", "ocr_layer", "tesseract_ocr", "archive_org_ocr", "none"],
+      "description": "tesseract_ocr when the PDF had no usable text layer and the text is this project's OCR of the page images (tesseract, English, mean word confidence >= 70); archive_org_ocr when it had none and the text is the Internet Archive's own OCR of the item ({name}_djvu.txt), used for scanned Gazette of India items; ocr_layer when the producer or creator names OCR software, born_digital when the text layer is otherwise non-empty, none when there is no text"
     },
     "text_status": {
       "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf"],

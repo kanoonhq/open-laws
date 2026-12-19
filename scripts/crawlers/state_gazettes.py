@@ -176,8 +176,12 @@ def main(argv: list[str] | None = None) -> int:
     scans = args.cache_dir / "scans"  # text records of gazettes archive.org has no OCR text for
     scans.mkdir(parents=True, exist_ok=True)
 
-    def text_record(body: Path, sha256: str) -> dict:
+    def text_record(body: Path, sha256: str, ocr_text: str | None = None) -> dict:
+        """The PDF's text record; a scan gets archive.org's OCR text when the
+        item has one (ocr_text), else OCR here in the detected script."""
         record = extractor.extract(body, sha256, pdf_extractor)
+        if extractor.needs_ocr(record) and ocr_text and ocr_text.strip():
+            return extractor.with_archive_ocr(record, ocr_text)
         if extractor.needs_ocr(record):
             record = extractor.with_ocr(body, record, engine)
         if extractor.needs_script_ocr(record):
@@ -210,10 +214,11 @@ def main(argv: list[str] | None = None) -> int:
             djvu, pdf = original(metadata, "_djvu.txt"), original(metadata, ".pdf")
             if djvu is None and pdf is None:
                 return {**item, "kind": "no_text"}, None
-            record = None
+            record = ocr_text = None
             if djvu is not None:
                 _, body, _, _ = download(client, item["identifier"], djvu[0])
-                line = {**item, **verdict(body.read_text(encoding="utf-8", errors="replace"))}
+                ocr_text = body.read_text(encoding="utf-8", errors="replace")
+                line = {**item, **verdict(ocr_text)}
             else:
                 url, body, sha256, retrieved = fetch_pdf(item, pdf)
                 scan = scans / f"{sha256}.json"
@@ -234,7 +239,7 @@ def main(argv: list[str] | None = None) -> int:
             return {**(line or item), "kind": "error", "error": str(exc)}, None
         path = texts / f"{sha256}.json"
         if not path.exists():
-            extractor.write_json(path, record or text_record(body, sha256))
+            extractor.write_json(path, record or text_record(body, sha256, ocr_text))
         return line, {**entry, "pdf_url": url, "ok": True, "sha256": sha256, "retrieved_at": retrieved}
 
     classified, acts = [], []

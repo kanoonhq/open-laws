@@ -61,3 +61,15 @@ def test_act_titles_naming_regulation_are_acts_and_notices_citing_an_act_are_not
     assert not egazette.is_act("In pursuance of section 67 of the Representation of the People Act")
     assert not egazette.is_act("The translation in Hindi of the following namely The Company Amend. Act 2019")
     assert not egazette.is_act("The Telecommunications Bill, 2023")
+
+
+def test_a_scan_takes_archive_orgs_ocr_text_and_says_so() -> None:
+    import extract_mirror_texts as extractor
+    from enrich import state_act_documents as documents
+
+    record = {"sha256": "e" * 64, "text": "", "pages": 3, "extractor": "pdftotext 24.02"}
+    ocr = extractor.with_archive_ocr(record, "THE APPROPRIATION ACT, 1961 No. 5 of 1961 " * 20)
+    assert documents.ARCHIVE_OCR == extractor.ARCHIVE_OCR
+    assert documents.classify_text(ocr)["text_source"] == "archive_org_ocr"
+    assert documents.extractor_of(ocr) == "archive.org OCR"
+    assert extractor.with_archive_ocr(record, "  ")["ocr"]["used"] is False

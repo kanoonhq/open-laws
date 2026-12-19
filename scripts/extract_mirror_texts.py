@@ -186,6 +186,16 @@ def with_ocr(pdf: Path, record: dict, engine: str, lang: str = OCR_LANG, script:
     return {**record, "ocr": ocr, **({"text": text} if used else {})}
 
 
+ARCHIVE_OCR = "archive.org OCR"  # the engine of a record whose text is archive.org's OCR of the item ({name}_djvu.txt)
+
+
+def with_archive_ocr(record: dict, text: str) -> dict:
+    """The record of a scan with archive.org's own OCR of the item as its text,
+    used instead of OCR'ing the page images here when archive.org has one."""
+    ocr = {"engine": ARCHIVE_OCR, "lang": None, "dpi": None, "confidence": None, "used": bool(text.strip())}
+    return {**record, "ocr": ocr, **({"text": text} if ocr["used"] else {})}
+
+
 def with_script_ocr(pdf: Path, record: dict, engine: str) -> dict:
     """The record of a scan English OCR could not read, retried in its script's
     language; else marked with the script found (null: none), not retried again."""

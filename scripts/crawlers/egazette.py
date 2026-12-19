@@ -111,6 +111,24 @@ def item_pdf(metadata: dict) -> tuple[str, str] | None:
     return (pdfs[0]["name"], pdfs[0]["sha1"]) if pdfs else None
 
 
+def archive_ocr(metadata: dict) -> str | None:
+    """The name of the item's OCR text, archive.org's ({name}_djvu.txt), if any."""
+    return next((f["name"] for f in metadata.get("files", []) if f.get("name", "").endswith("_djvu.txt")), None)
+
+
+def with_ocr(client: PoliteClient, identifier: str, metadata: dict, body: Path, record: dict,
+             engine: str | None) -> dict:
+    """The record of a scan (no usable text layer) with OCR text: archive.org's
+    own OCR of the item when it has one (fast; text_source archive_org_ocr),
+    else this project's (tesseract; none with --no-ocr)."""
+    if name := archive_ocr(metadata):
+        response = follow(client, f"https://archive.org/download/{identifier}/{quote(name)}")
+        if response.status != 200:
+            raise RetryExhausted(f"{name}: HTTP {response.status}")
+        return extractor.with_archive_ocr(record, response.body.decode("utf-8", errors="replace"))
+    return extractor.with_ocr(body, record, engine) if engine is not None else record
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fetch Acts of Parliament from the Gazette of India mirror.")
     parser.add_argument("--cache-dir", type=Path, default=ROOT / ".cache" / "egazette")
@@ -160,8 +178,11 @@ def main(argv: list[str] | None = None) -> int:
         path = texts / f"{response.sha256}.json"
         if not path.exists():
             record = extractor.extract(body, response.sha256, pdf_extractor)
-            if engine is not None and extractor.needs_ocr(record):
-                record = extractor.with_ocr(body, record, engine)
+            if extractor.needs_ocr(record):
+                try:
+                    record = with_ocr(client, act["identifier"], metadata, body, record, engine)
+                except (RetryExhausted, RobotsDisallowed, MirrorError) as exc:
+                    return {**entry, "ok": False, "error": f"OCR text: {exc}"}
             extractor.write_json(path, record)
         return {**entry, "ok": True, "sha256": response.sha256, "retrieved_at": response.retrieved_at}
 
