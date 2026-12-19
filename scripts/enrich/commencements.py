@@ -84,6 +84,17 @@ def section_numbers(text: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def ocr_year(year: str, published: str | None) -> str:
+    """year as printed, or, where OCR read a 19xx year as 10xx ("1st April,
+    1054" in a 1954 gazette), the 19xx year when it is within five years of
+    the gazette's."""
+    if published and year.startswith("10") and len(year) == 4:
+        fixed = "19" + year[2:]
+        if abs(int(fixed) - int(published[:4])) <= 5:
+            return fixed
+    return year
+
+
 def appointments(text: str, published: str | None = None, subject: str = "") -> list[dict]:
     """The appointments in a notice's text; published (the gazette date) dates one that appoints "the date
     of publication of this notification"."""
@@ -101,9 +112,9 @@ def appointments(text: str, published: str | None = None, subject: str = "") -> 
         else:
             day, month = (m[1], m[2]) if m[1] else (m[4], m[3])
             day = DAY_WORD.get(re.sub(r"[\s-]+", "-", day.lower()), day)
-            date = iso_date(m[5], MONTHS[month.lower()], day)
+            date = iso_date(ocr_year(m[5], published), MONTHS[month.lower()], day)
             provisions_text, territory = m[6], m[7]
-        if date is None:
+        if date is None or date < "1800":  # a year OCR misread past repair
             continue
         provisions = " ".join(provisions_text.split())
         main, excepted = provisions, ""

@@ -144,6 +144,10 @@ def test_commencement_notifications_are_parsed_and_date_notified_amendments() ->
                                            "Notification in the Official Gazette as the date on which the said Act "
                                            "shall come into force.", "1998-12-31")
     assert [(a["commencement_date"], a["whole_act"]) for a in published] == [("1998-12-31", True)]
+    misread = commencements.appointments("powers conferred by sub-section (3) of section 1 of the Tea Act, 1953, the "
+                                         "Central Government hereby appoints the 1st day of April, 1054, as the date "
+                                         "on which the said Act shall come into force.", "1954-03-18")
+    assert [a["commencement_date"] for a in misread] == ["1954-04-01"]  # OCR read 1954 as 1054
 
     t = tables()
     t[commencements.FILE] = [{"id": "n:1", "work_id": "in-as/act/2010/7", "commencement_date": "2011-01-01",
