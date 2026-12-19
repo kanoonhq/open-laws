@@ -54,7 +54,7 @@ from urllib.parse import quote, urlencode
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import extract_mirror_texts as extractor  # noqa: E402
-from crawlers.client import DEFAULT_USER_AGENT, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
+from crawlers.client import DEFAULT_USER_AGENT, MAX_PER_HOST, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
 from crawlers.egazette import description_fields, item_pdf  # noqa: E402
 from crawlers.mirror import MirrorError, follow  # noqa: E402
 from enrich import state_gazette  # noqa: E402
@@ -155,12 +155,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, help="classify at most this many candidates (a trial run)")
     parser.add_argument("--workers", type=int, default=4, help="candidates processed at once (the client "
                         "still sends at most 2 requests at a time to any one host)")
+    parser.add_argument("--per-host", type=int, default=MAX_PER_HOST,
+                        help=f"requests at a time to any one host (default {MAX_PER_HOST})")
     parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT)
     args = parser.parse_args(argv)
     series = read_series()
     by_code = json.loads(args.since_file.read_text(encoding="utf-8")) if args.since_file else {}
     since = {s: by_code.get(code, args.since) for s, code in series.items()}
-    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent)
+    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent, max_per_host=args.per_host)
     found = []
     for url in search_urls(since, sorted(series), undated_series()):
         page = client.get(url)

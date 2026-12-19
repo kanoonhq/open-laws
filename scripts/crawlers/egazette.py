@@ -48,7 +48,7 @@ from urllib.parse import quote, urlencode
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import extract_mirror_texts as extractor  # noqa: E402
-from crawlers.client import DEFAULT_USER_AGENT, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
+from crawlers.client import DEFAULT_USER_AGENT, MAX_PER_HOST, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
 from crawlers.mirror import MirrorError, follow  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,10 +136,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, help="fetch at most this many PDFs (a trial run)")
     parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT)
     parser.add_argument("--no-ocr", action="store_true", help="do not OCR PDFs without a text layer")
-    parser.add_argument("--workers", type=int, default=4, help="items fetched at once (at most 2 requests at a "
-                        "time to any one host)")
+    parser.add_argument("--workers", type=int, default=4, help="items fetched at once (see --per-host)")
+    parser.add_argument("--per-host", type=int, default=MAX_PER_HOST,
+                        help=f"requests at a time to any one host (default {MAX_PER_HOST})")
     args = parser.parse_args(argv)
-    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent)
+    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent, max_per_host=args.per_host)
     page = client.get(search_url(args.since))
     if page.status != 200:
         print(f"search: HTTP {page.status}")

@@ -11,8 +11,10 @@ Steps, resumable (the client caches every response):
      names it; kept when its Ministry, Department or Office field does (not a
      mere mention in the subject);
   2. each item's metadata, then its original PDF, checked against
-     archive.org's SHA-1, then its text record (texts/{sha256}.json, with OCR
-     in the detected script as scripts/extract_mirror_texts.py does).
+     archive.org's SHA-1, then its text record (texts/{sha256}.json). A scan
+     takes archive.org's own OCR of the item ({identifier}_djvu.txt) when it
+     has one, else OCR here in the detected script, as
+     scripts/extract_mirror_texts.py does.
 
 Output in --cache-dir (default .cache/regulators):
   http/               the client's cache and WARC files
@@ -39,8 +41,8 @@ from urllib.parse import urlencode
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import extract_mirror_texts as extractor  # noqa: E402
-from crawlers.client import DEFAULT_USER_AGENT, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
-from crawlers.egazette import EGAZETTE_URL, description_fields  # noqa: E402
+from crawlers.client import DEFAULT_USER_AGENT, MAX_PER_HOST, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
+from crawlers.egazette import EGAZETTE_URL, description_fields, with_ocr  # noqa: E402
 from crawlers.mirror import MirrorError  # noqa: E402
 from crawlers.state_gazettes import download, original  # noqa: E402
 
@@ -93,11 +95,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--regulator", action="append", help="only these codes (default: all)")
     parser.add_argument("--limit", type=int, help="fetch at most this many items per regulator (a trial run)")
     parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT)
-    parser.add_argument("--workers", type=int, default=4, help="items fetched at once (at most 2 requests at a "
-                        "time to any one host)")
+    parser.add_argument("--workers", type=int, default=4, help="items fetched at once (see --per-host)")
+    parser.add_argument("--per-host", type=int, default=MAX_PER_HOST,
+                        help=f"requests at a time to any one host (default {MAX_PER_HOST})")
     args = parser.parse_args(argv)
     regulators = [r for r in read_regulators() if not args.regulator or r["code"] in args.regulator]
-    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent)
+    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent, max_per_host=args.per_host)
     texts = args.cache_dir / "texts"
     texts.mkdir(parents=True, exist_ok=True)
     pdf_extractor, engine = extractor.extractor_version(), extractor.ocr_engine()
@@ -109,22 +112,23 @@ def main(argv: list[str] | None = None) -> int:
             meta = client.get(f"https://archive.org/metadata/{item['identifier']}")
             if meta.status != 200:
                 raise RetryExhausted(f"metadata HTTP {meta.status}")
-            pdf = original(json.loads(meta.body), ".pdf")
+            metadata = json.loads(meta.body)
+            pdf = original(metadata, ".pdf")
             if pdf is None:
                 raise RetryExhausted("no original PDF in the item")
             url, body, sha256, retrieved = download(client, item["identifier"], pdf[0])
             if hashlib.sha1(body.read_bytes()).hexdigest() != pdf[1]:
                 raise RetryExhausted(f"SHA-1 mismatch: archive.org lists {pdf[1]}")
+            path = texts / f"{sha256}.json"
+            if not path.exists():
+                record = extractor.extract(body, sha256, pdf_extractor)
+                if extractor.needs_ocr(record):
+                    record = with_ocr(client, item["identifier"], metadata, body, record, engine)
+                if extractor.needs_script_ocr(record):
+                    record = extractor.with_script_ocr(body, record, engine)
+                extractor.write_json(path, record)
         except (RetryExhausted, RobotsDisallowed, MirrorError, ValueError) as exc:
             return {**entry, "ok": False, "error": str(exc)}
-        path = texts / f"{sha256}.json"
-        if not path.exists():
-            record = extractor.extract(body, sha256, pdf_extractor)
-            if extractor.needs_ocr(record):
-                record = extractor.with_ocr(body, record, engine)
-            if extractor.needs_script_ocr(record):
-                record = extractor.with_script_ocr(body, record, engine)
-            extractor.write_json(path, record)
         return {**entry, "pdf_url": url, "ok": True, "sha256": sha256, "retrieved_at": retrieved}
 
     for regulator in regulators:

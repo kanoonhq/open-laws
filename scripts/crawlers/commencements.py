@@ -36,7 +36,7 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from crawlers.client import DEFAULT_USER_AGENT, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
+from crawlers.client import DEFAULT_USER_AGENT, MAX_PER_HOST, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
 from crawlers.egazette import description_fields  # noqa: E402
 from crawlers.mirror import MirrorError  # noqa: E402
 from crawlers.state_gazettes import download, original  # noqa: E402
@@ -73,11 +73,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fetch commencement notifications from the Gazette of India mirror.")
     parser.add_argument("--cache-dir", type=Path, default=ROOT / ".cache" / "commencements")
     parser.add_argument("--limit", type=int, help="fetch at most this many notices (a trial run)")
-    parser.add_argument("--workers", type=int, default=4, help="items fetched at once (at most 2 requests at a "
-                        "time to any one host)")
+    parser.add_argument("--workers", type=int, default=4, help="items fetched at once (see --per-host)")
+    parser.add_argument("--per-host", type=int, default=MAX_PER_HOST,
+                        help=f"requests at a time to any one host (default {MAX_PER_HOST})")
     parser.add_argument("--user-agent", default=DEFAULT_USER_AGENT)
     args = parser.parse_args(argv)
-    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent)
+    client = PoliteClient(args.cache_dir / "http", user_agent=args.user_agent, max_per_host=args.per_host)
     page = client.get(search_url())
     if page.status != 200:
         print(f"search: HTTP {page.status}")
