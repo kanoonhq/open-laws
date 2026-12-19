@@ -73,3 +73,17 @@ def test_a_scan_takes_archive_orgs_ocr_text_and_says_so() -> None:
     assert documents.classify_text(ocr)["text_source"] == "archive_org_ocr"
     assert documents.extractor_of(ocr) == "archive.org OCR"
     assert extractor.with_archive_ocr(record, "  ")["ocr"]["used"] is False
+
+
+def test_a_state_gazette_stored_under_a_broken_name_still_has_a_pdf() -> None:
+    from crawlers import state_gazettes
+
+    misnamed = {"files": [{"name": "Leg-No-2-2019.pdf-", "source": "original", "sha1": "f"},
+                          {"name": "Leg-No-2-2019_meta.xml", "source": "metadata", "sha1": "g"}]}
+    assert state_gazettes.original(misnamed, ".pdf") == ("Leg-No-2-2019.pdf-", "f")
+    unknown = {"files": [{"name": "extraordinary-2010.xml", "source": "original", "sha1": "h"},
+                         {"name": "extraordinary-2010.unkwn", "source": "original", "sha1": "i"}]}
+    assert state_gazettes.original(unknown, ".pdf") == ("extraordinary-2010.unkwn", "i")
+    proper = {"files": [{"name": "a.pdf", "source": "original", "sha1": "j"},
+                        {"name": "a.pdf-", "source": "original", "sha1": "k"}]}
+    assert state_gazettes.original(proper, ".pdf") == ("a.pdf", "j")

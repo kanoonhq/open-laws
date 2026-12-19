@@ -127,11 +127,17 @@ def candidates(search: dict, series: dict[str, str], since: dict[str, str] | Non
     return out
 
 
+MISNAMED_PDF = (".pdf-", ".unkwn")  # originals archive.org stored without a .pdf name
+
+
 def original(metadata: dict, suffix: str) -> tuple[str, str] | None:
     """(name, SHA-1) of the item's file ending in suffix: for .pdf, the
-    original, else the PDF archive.org made from page images (crawlers/egazette.item_pdf)."""
+    original, else the PDF archive.org made from page images (crawlers/egazette.item_pdf),
+    else an original stored under a broken name (MISNAMED_PDF; may not be a PDF)."""
     if suffix == ".pdf":
-        return item_pdf(metadata)
+        return item_pdf(metadata) or next(
+            ((f["name"], f.get("sha1", "")) for f in metadata.get("files", [])
+             if f.get("source") == "original" and f.get("name", "").lower().endswith(MISNAMED_PDF)), None)
     files = [f for f in metadata.get("files", []) if f.get("name", "").lower().endswith(suffix)]
     return (files[0]["name"], files[0].get("sha1", "")) if files else None
 
@@ -223,6 +229,9 @@ def main(argv: list[str] | None = None) -> int:
                 line = {**item, **verdict(ocr_text)}
             else:
                 url, body, sha256, retrieved = fetch_pdf(item, pdf)
+                with body.open("rb") as head:
+                    if head.read(5) != b"%PDF-":
+                        return {**item, "kind": "no_text", "note": f"{pdf[0]} is not a PDF"}, None
                 scan = scans / f"{sha256}.json"
                 record = json.loads(scan.read_text(encoding="utf-8")) if scan.exists() else text_record(body, sha256)
                 if not scan.exists():
