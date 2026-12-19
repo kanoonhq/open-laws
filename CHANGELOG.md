@@ -2,6 +2,40 @@
 
 All notable changes to Open Laws India are recorded here. Versions follow the dataset release tags.
 
+## v0.9.0 (unreleased)
+
+Gazettes as sources: State Acts after the India Code mirror, Central Acts back to 1950 from the Extraordinary Gazette of India, regulators' instruments, and commencement notifications; and a section-level time layer for State and supplement Acts. Every new source is a Gazette as Public Resource mirrors it on archive.org.
+
+### Added
+
+- **State Gazettes** (`scripts/crawlers/state_gazettes.py`, `enrich/state_gazette.py`): State Acts published in the State Gazettes, read from the publication formula ("The following Act … received the assent of the Governor …") and the Act's own number. `indian_state_acts` gains a `source` column (`india_code_mirror`, `state_gazette`): 1,008 `state_gazette` works of 2005–2026 from 16 States and UTs (Haryana 233, Tamil Nadu 205, Karnataka 143, Punjab 124, Maharashtra 86, …), 10,178 works in all. A Gazette of several Acts gives one work per Act, cut at each Act's header; Central Acts a State Gazette republishes are left out.
+- **Extraordinary Gazette of India** (`scripts/crawlers/egazette.py`): 761 Acts of Parliament from 1953 to 2026 that neither the corpus, the mirror nor PRS had (`source` `egazette`), among them the Finance and Appropriation Acts after 2023. The Central supplement now holds 1,204 works, 1,202 documents and 18,532 section rows. PRS copies keep precedence.
+- **`regulator_instruments`** (`scripts/crawlers/regulators.py`): 4,062 gazetted instruments of SEBI (1,271), FSSAI (624), CERC (526), RBI (480), TRAI (478), IRDAI (247), IBBI (170), IFSCA (115), PFRDA (97) and CCI (54), from the Gazette of India: regulations, notifications, orders and drafts, 3,851 with text (about 119 million characters). RBI, IRDAI and PFRDA, whose own sites refuse the crawler, are covered through the Gazette.
+- **`commencement_notifications`** (`scripts/crawlers/commencements.py`): 754 appointed dates from 738 notices on which Central Acts or some of their provisions came into force, with the provisions, exceptions and territory; 252 resolved to an Act in the dataset.
+- **`amendment_clauses`**: 11,985 operative clauses of 2,488 amending Acts (State and Central): target Act and section, operation, whole-section new text, and the date the clause took effect (its own commencement clause, assent, or a commencement notification), known for 5,888.
+- **`work_section_versions`**: 33,086 dated versions of 24,561 sections of the 482 State and supplement Acts amended in the dataset. Wording is given only where it is printed (as enacted, whole-section substitutions and insertions); otherwise the version lists the clauses still to apply. A repeal closes the history.
+- **`central_act_index`**: every Act of Parliament number from 1950 (4,020), present (1,827) or missing (2,193), so a gap is a row rather than silence.
+- **`constitution_amendment_events`**: 573 events from the Constitution's amending footnotes, citing 96 amendment Acts, 357 linked to an article.
+- **`state_act_amendments`**: 1,983 State Acts that amend, repeal or validate another Act, from their titles and long titles; 853 resolved to a State work and 123 to a Central Act.
+- **OCR**: Bengali, Gurmukhi, Gujarati, Kannada, Malayalam, Oriya, Tamil, Telugu and Urdu scans, and legacy-font PDFs, with a `language` label for each. A scan archive.org has already OCR'd takes that text (new `text_source` `archive_org_ocr`) instead of OCR here.
+- **Crawlers**: `--per-host` sets the requests at a time to one host (default 2); `--workers` the items fetched at once. A server error is not cached, so a re-run retries only what failed.
+- **Viewer**: a Regulators tab, amendment links, Constitution history, section history, commencement notifications, and the Acts of Parliament not yet in the dataset.
+- `CITATION.cff`; the citation names Sourabh Awasekar as author and KanoonHQ as publisher.
+
+### Changed
+
+- **`indian_state_act_documents`** and **`indian_state_act_sections`**: 11,007 documents and 254,399 section rows (82.1% of documents with text segmented). `source_url` of a `state_gazette` work or document is its archive.org page; it has no `mirror_url` or `dspace_item`.
+- Gazette IDs are the e-Gazette ID (`CG-DL-E-16082024-256436`) or null; archive.org's field also reads "NOT available ( 149052 )".
+- Commencement years OCR misread by one digit (1902 in a 1962 Gazette) are repaired when exactly one year within five years of the Gazette's fits; dates before 1800 are dropped.
+- `curated/state_act_years.csv` fixes four truncated State Act years; one UP Act year is corrected.
+
+### Known gaps
+
+- 10 files archive.org fails to serve (HTTP 500 on every attempt): 8 Central Acts (among them the Wakf (Amendment) Act, 2013 and the Appropriation Act, 2016), 1 regulator instrument and 1 commencement notice.
+- 95 State Gazette items have no text on archive.org (94 Odisha, 1 Punjab); 48 State Gazettes print an Act without a number the parser can read.
+- 9 commencement dates may still carry a misread year (two corrections fit equally well).
+- State commencement notifications are not collected; partial amendments ("for the words … substitute …") are listed, not applied; the West Bengal series (bound 1939–1999 volumes of the Calcutta Gazette without per-Act subjects) and Goa (4 items of 1962) are not read.
+
 ## v0.8.0 (unreleased)
 
 Central amending Acts of 2000–2018, and Hindi OCR.

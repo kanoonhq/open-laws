@@ -56,6 +56,20 @@ configs:
   data_files: indian_central_act_supplement_sections.parquet
 - config_name: subordinate_texts
   data_files: subordinate_legislation_texts.parquet
+- config_name: regulator_instruments
+  data_files: regulator_instruments.parquet
+- config_name: commencements
+  data_files: commencement_notifications.parquet
+- config_name: amendment_clauses
+  data_files: amendment_clauses.parquet
+- config_name: work_section_versions
+  data_files: work_section_versions.parquet
+- config_name: central_act_index
+  data_files: central_act_index.parquet
+- config_name: constitution_events
+  data_files: constitution_amendment_events.parquet
+- config_name: state_act_amendments
+  data_files: state_act_amendments.parquet
 ---
 
 # Open Laws India (`kanoonhq/open-laws`)
@@ -68,7 +82,7 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 
 ## Dataset Summary
 
-- **Version**: v0.4.0 (see [`CHANGELOG.md`](CHANGELOG.md))
+- **Version**: v0.9.0 (see [`CHANGELOG.md`](CHANGELOG.md))
 - **Total Acts**: 861 Central Acts (1838–2023)
 - **Total Sections/Provisions**: 36,895
 - **Statutory Amendment Footnotes**: 28,656 (22,674 with explicit `w.e.f.` dates; 47.84% linked to a section)
@@ -79,7 +93,8 @@ This dataset provides structured, versioned, machine-readable bare acts, section
 - **Subordinate legislation text (v0.6.0)**: the **machine-extracted** text of all 23,171 PDFs behind the 48,865 catalogued rules, notifications and orders (22,656 with usable text, about 410 million characters), each tagged with the jurisdictions of the Acts it is made under. Scans without a text layer are OCR'd; see [Subordinate legislation text](#subordinate-legislation-text-v060).
 - **Central Acts after mid-2024 and the Constitution (v0.7.0)**: 117 more Central Acts of 2019–2026 (Gazette of India copies hosted by PRS) and the Constitution of India as on 1 May 2026, segmented into 473 articles, in the Central supplement (`source` column); see [Central supplement](#central-supplement-v050).
 - **Central amending Acts of 2000–2018 and Hindi OCR (v0.8.0)**: 220 more Central Acts from PRS's gazette copies (337 in all), and Devanagari scans OCR'd in Hindi, which gives text to 342 more rules and notifications PDFs and 21 State Act documents.
-- **Coverage**: Central Acts through December 2026 as far as PRS hosts them, and State Acts as India Code held them in mid-2024. Not yet included: Finance and Appropriation Acts after 2023, State Acts made after mid-2024, and the historical wording of most sections.
+- **Gazettes, regulators and the State time layer (v0.9.0)**: 1,008 State Acts of 2005–2026 read from 16 State Gazettes (10,178 State works, 254,399 section rows in all); 761 more Acts of Parliament of 1953–2026 from the Extraordinary Gazette of India, among them the Finance and Appropriation Acts after 2023 (1,204 Central supplement works); 4,062 gazetted instruments of ten regulators (SEBI, RBI, IRDAI, PFRDA, IFSCA, IBBI, CCI, TRAI, CERC, FSSAI); 754 commencement dates; 11,985 amending clauses and 33,086 dated section versions of the 482 State and supplement Acts amended in the dataset; an index of every Act of Parliament number since 1950, present or missing; and OCR in nine more Indian scripts. See [Gazettes, regulators and the State time layer](#gazettes-regulators-and-the-state-time-layer-v090).
+- **Coverage**: Central Acts through December 2026 as far as PRS and the Extraordinary Gazette of India on archive.org hold them (2,193 Act numbers since 1950 are still missing; `central_act_index` lists them), and State Acts as India Code held them in mid-2024 plus what 16 State Gazettes publish after that. Not yet included: the historical wording of most sections, State commencement notifications, and State Acts after mid-2024 of States whose Gazettes the archive.org mirror lacks or the parser cannot read.
 - **License**: [CC0 1.0 Universal (Public Domain Dedication)](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ---
@@ -105,14 +120,21 @@ The build reads text records only, so the PDFs are needed only to re-extract tex
 | `judicial_events.parquet` | `judicial_events` | Curated rulings that strike down, stay or read down a provision (4 seed rows). |
 | `jurisdictions.parquet` | `jurisdictions` | The Union, 28 States, 8 UTs and 10 historical units (47 rows) with validity intervals, succession links and ISO 3166-2:IN codes and aliases. |
 | `state_amendments.parquet` | `state_amendments` | 617 state amendments to Central Acts, parsed from the 353 STATE AMENDMENT blocks in section text. |
-| `indian_state_acts.parquet` | `state_acts` | One row per State or UT work (9,170): jurisdiction-qualified `work_id` (`in-mh/act/2018/18`), `jurisdiction`, `enacting_jurisdiction`, title, year, number, dates, `document_count`, `section_count`, `text_status` and provenance. |
-| `indian_state_act_documents.parquet` | `state_documents` | One row per PDF of a work (9,999): `document_id`, `text_source`, `text_status`, `language`, `is_art_348_translation`, `segmentation`, `section_count` and provenance. |
-| `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (245,350 rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
+| `indian_state_acts.parquet` | `state_acts` | One row per State or UT work (10,178): jurisdiction-qualified `work_id` (`in-mh/act/2018/18`), `jurisdiction`, `enacting_jurisdiction`, `source` (`india_code_mirror`, or `state_gazette` from v0.9.0), title, year, number, dates, `document_count`, `section_count`, `text_status` and provenance. |
+| `indian_state_act_documents.parquet` | `state_documents` | One row per PDF of a work (11,007): `document_id`, `text_source`, `text_status`, `language`, `is_art_348_translation`, `segmentation`, `section_count` and provenance. |
+| `indian_state_act_sections.parquet` | `state_sections` | Machine-extracted text of every document with text (254,399 rows): `preamble` and `section` rows where segmentation passed its confidence gate, else one `document` row. Over 50 MB it is split by jurisdiction into `indian_state_act_sections/{code}.parquet`. |
 | `subordinate_legislation.parquet` | `subordinate` | A catalogue (metadata, no text) of 48,865 rules, notifications, circulars, regulations, orders, ordinances and statutes, each attached to its parent State work or Central Act. |
-| `indian_central_acts_supplement.parquet` | `central_supplement` | One row per Central work in the India Code mirror but not in `indian_central_acts` (105): `work_id` (`in-central/act/2019/29`), legacy `act_id`, title, year, number, ministry, dates, `document_count`, `section_count`, `text_status` and provenance. |
-| `indian_central_act_supplement_documents.parquet` | `central_supplement_documents` | One row per PDF of a supplement work (103), with the columns of `indian_state_act_documents`. |
-| `indian_central_act_supplement_sections.parquet` | `central_supplement_sections` | Machine-extracted text of every supplement document (3,284 rows), with the columns of `indian_state_act_sections`. |
+| `indian_central_acts_supplement.parquet` | `central_supplement` | One row per Central work not in `indian_central_acts` (1,204), with its `source` (`india_code_mirror`, `prs`, `constitution`, `egazette`): `work_id` (`in-central/act/2019/29`), legacy `act_id`, title, year, number, ministry, dates, `document_count`, `section_count`, `text_status` and provenance. |
+| `indian_central_act_supplement_documents.parquet` | `central_supplement_documents` | One row per PDF of a supplement work (1,202), with the columns of `indian_state_act_documents`. |
+| `indian_central_act_supplement_sections.parquet` | `central_supplement_sections` | Machine-extracted text of every supplement document (18,532 rows), with the columns of `indian_state_act_sections`. |
 | `subordinate_legislation_texts.parquet` | `subordinate_texts` | Machine-extracted text of each subordinate PDF (23,171 rows), joined to `subordinate_legislation` on `source_sha256`: `parent_jurisdictions`, `item_count`, `text_source`, `text_status`, `language`, `text_chars`, `text`. Over 50 MB it is split by the first hex digit of the hash into `subordinate_legislation_texts/{0-f}.parquet`. |
+| `regulator_instruments.parquet` | `regulator_instruments` | Gazetted instruments of ten regulators (4,062): `regulator`, `statute`, `gazette_date`, `gazette_id`, `title`, `instrument_type` (`regulations`, `notification`, `order`, `draft`, …), `subject`, `text_source`, `text_status`, `language`, `text` and provenance (`source_url`, `pdf_url`, `egazette_url`, `source_sha256`). |
+| `commencement_notifications.parquet` | `commencements` | One row per appointed date (754) in a notification bringing a Central Act, or some of its provisions, into force: `commencement_date`, `act_citation`, `work_id` when resolved, `provisions`, `whole_act`, `sections`, `except_sections`, `territory`, the Gazette's date and ID, and the notice's text URL and SHA-256. |
+| `amendment_clauses.parquet` | `amendment_clauses` | One row per operative clause of an amending Act, State or Central (11,985): `amending_work_id`, `target_work_id`, `target_unit`, `target_section`, `operation`, `whole_section` with its `new_text` where printed, the `clause_text`, and `effective_date` with its `effective_basis` (own commencement clause, assent, or a `commencement_notification_id`). |
+| `work_section_versions.parquet` | `work_section_versions` | Dated versions (33,086) of each section of the State and supplement Acts amended in the dataset (482 works): `valid_from`/`valid_to`, `status`, `text_status` (`as_enacted`, `substituted`, `inserted`, `amended_not_reconstructed`, …), `full_text` where printed, and the `amendment_clause_ids` still to apply where it is not. |
+| `central_act_index.parquet` | `central_act_index` | Every Act of Parliament number since 1950 (4,020): `act_year`, `act_number`, `status` (`present` or `missing`) and, when present, its `work_id`, title and table. |
+| `constitution_amendment_events.parquet` | `constitution_events` | Amendments to the Constitution from its footnotes (573): `amendment_number` and year, `host_section` (the article), `provisions_affected`, `operation`, `wef_date` and the footnote. |
+| `state_act_amendments.parquet` | `state_act_amendments` | State Acts that amend, repeal or validate another Act (1,983): `amending_work_id`, `operation`, `amended_citation`, resolved to `amended_work_id` (State) or `amended_act_id` (Central) where possible. |
 | `indian_central_acts_complete.jsonl.gz` | — | Hierarchical complete archive (each line is an Act with nested sections and footnotes). |
 | `manifest.json` | — | Row counts, sizes and SHA-256 checksums for every file, plus a `coverage` report (footnote linkage; events by operation; slices by `status` and `text_status`; judicial events by effect; jurisdiction and state-amendment counts; the State Act census per jurisdiction: works, documents, text status, segmented share and subordinate items). |
 
@@ -365,6 +387,62 @@ ORDER BY i.issued_date NULLS LAST;
 
 ---
 
+## Gazettes, regulators and the State time layer (v0.9.0)
+
+v0.9.0 reads the Gazettes themselves, as [Public Resource](https://public.resource.org) mirrors them on archive.org (collection `gazetteofindia`), for what the India Code mirror and PRS do not hold.
+
+### Sources
+
+| Crawler | Reads | Gives |
+| :--- | :--- | :--- |
+| `scripts/crawlers/state_gazettes.py` | The State Gazette series in [`curated/state_gazettes.csv`](curated/state_gazettes.csv) | State Acts after the India Code mirror (`indian_state_acts.source = state_gazette`) |
+| `scripts/crawlers/egazette.py` | The Extraordinary Gazette of India (`in.gazette.central.e.*`, and `in.gazette.e.*` before 2017) | Acts of Parliament the corpus, the mirror and PRS lack (`indian_central_acts_supplement.source = egazette`) |
+| `scripts/crawlers/regulators.py` | Gazette of India items whose Ministry, Department or Office names a regulator in [`curated/regulators.csv`](curated/regulators.csv) | `regulator_instruments` |
+| `scripts/crawlers/commencements.py` | Gazette of India notifications appointing the date an Act comes into force | `commencement_notifications` |
+
+A Gazette publishes an Act when its text carries the publication formula ("The following Act of the Legislature … received the assent of the Governor on … and is hereby published …") and the Act's own number, in its assent year or the next. Bills, Ordinances and Central Acts a State Gazette republishes are left out. A Gazette of several Acts gives one work per Act, cut at each Act's header. Text comes from archive.org's own OCR of the item when it has one (`text_source = archive_org_ocr`), else from the PDF, extracted or OCR'd here.
+
+Run the crawlers from a machine that can reach archive.org. They follow the crawl policy under [Recording portal snapshots](#recording-portal-snapshots-crawler), cache every response, and resume where they stopped; a server error is not cached, so a re-run retries only what failed:
+
+```bash
+python scripts/crawlers/state_gazettes.py --since 1900-01-01 --workers 8 --per-host 4
+python scripts/crawlers/egazette.py --since 1950-01-01 --workers 8 --per-host 4
+python scripts/crawlers/regulators.py --workers 8 --per-host 4
+python scripts/crawlers/commencements.py --workers 8 --per-host 4
+```
+
+`--workers` is the items fetched at once and `--per-host` the requests at a time to one host (default 2). The build reads their output from `.cache/{state_gazettes,egazette,regulators,commencements}` (`--gazette-dir`, `--regulators-dir`, `--commencements-dir`).
+
+### The State time layer
+
+`amendment_clauses` parses every operative clause of every amending Act in the dataset, State or Central: which Act and section it amends, the operation, the new section where a whole section is substituted or inserted, and the date the clause took effect (its own commencement clause, the date of assent, or a `commencement_notifications` row). `work_section_versions` applies them to the 482 State and supplement Acts they amend. Every section of such a work has at least one version:
+
+| `text_status` | Meaning |
+| :--- | :--- |
+| `as_enacted` | The wording as first enacted. |
+| `substituted`, `inserted` | The wording a clause substituted or inserted, printed in full in the amending Act. |
+| `amended_not_reconstructed` | A clause amended part of the section ("for the words … substitute …"). There is no `full_text`: read version `last_text_version` together with the clauses in `clauses_since_text`. |
+| `consolidated` | The text of a later India Code reprint, amended to a date not known (`valid_from` null). |
+| `not_available` | An interval of a consolidated work before its reprint, whose wording is not known. |
+| `omitted`, `repealed` | The section was omitted, or the Act repealed. |
+
+Dates are never guessed. `valid_from` is the date the amending Act took effect; when that is not known (commencement left to a notification the dataset lacks), it is null and `earliest_from` gives the amending Act's enactment date, before which the change cannot have taken effect. `unplaced_amendments` lists clauses of the work that name no section (a Schedule, the long title) and may affect the wording. As with the Central time layer, a version without text is not evidence that a provision was in force.
+
+```sql
+-- Section 18 of the Assam Agricultural Income Tax Act, 1939, on 1 January 1950 and on 1 January 1960
+SELECT version_number, valid_from, valid_to, status, text_status, left(full_text, 80) AS text
+FROM 'hf://datasets/kanoonhq/open-laws/work_section_versions.parquet'
+WHERE work_id = 'in-as/act/1939/9' AND section_key = '18'
+ORDER BY version_number;
+-- version 1 (as_enacted) runs 1939-08-23 to 1954-09-08; version 2 (substituted) from 1954-09-08
+```
+
+### Validation (v0.9.0)
+
+`scripts/validate.py` adds: a `state_gazette` work or document has an archive.org page as `source_url` and no `mirror_url` or `dspace_item`; every regulator instrument and commencement row has a well-formed id and, when set, an e-Gazette ID; section rows never hold more text than their document; and the manifest coverage of each new table matches the table.
+
+---
+
 ## Quickstart Usage
 
 ### 1. Python (`datasets` library)
@@ -401,23 +479,27 @@ print(f"Loaded {len(df)} sections across {df['act_id'].nunique()} acts.")
 ## Known Limitations
 
 - Text of the Bharatiya Nyaya Sanhita, Bharatiya Nagarik Suraksha Sanhita and Bharatiya Sakshya Adhiniyam (2023) is parsed from the Gazette of India PDFs; their Schedules are not included.
-- Of the 2023 Central Acts, only the BNS, BNSS and BSA are included; no Acts from 2024–2026 are present yet.
+- `indian_central_acts` is the v0.1.1 snapshot (861 Acts to 2023). Acts it lacks, including those of 2024–2026, are in the Central supplement (1,204 works). 2,193 Act of Parliament numbers since 1950 are in neither; `central_act_index` lists them.
 - `category` is inferred from keywords in the title; 697 of 861 Acts fall back to `general`.
-- `commencement_date` is null for every Act. Repeal dates and savings clauses are parsed only where `repeal_reason` states them.
+- `commencement_date` is null for every Act in `indian_central_acts`; `commencement_notifications` holds 754 appointed dates from the Gazette, 252 resolved to an Act in the dataset. State commencement notifications are not collected. Repeal dates and savings clauses are parsed only where `repeal_reason` states them.
 - Footnotes that cannot be linked to a section with confidence stay at Act level (`linkage_method = act_level`, `section_slug` null) and stay anchored to India Code page numbers (`page_or_anchor`, e.g. `Page 18`).
 - Sections hold the current consolidated text. In `indian_act_section_versions`, only 31 earlier slices have reconstructed wording; most earlier intervals are `unknown`/`unavailable`, and 22,447 sections are asserted verbatim only from 2026-01-01 (the build's `as_of`), until gazette and India Code version sources are recorded.
 - `amendment_events` has no `publication_date` or `commencement_date` yet, so `is_retrospective` is always null. `judicial_events` holds only the four seed rulings.
 - `state_amendments.source_url` cites the frozen v0.1.1 sections-table row the entry was parsed from (the corpus records no per-section portal URL), and `effective_date` is set only where a `(w.e.f. …)` date is printed with the reference (20 rows).
 - The crosswalk covers key provisions only; it is not the full official correspondence table.
-- State Act text is machine-extracted and not verbatim (see [State Acts](#state-acts-and-subordinate-legislation-v040)). PDFs with no text layer are OCR'd in English, and Devanagari scans in Hindi (`tesseract_ocr`; other scripts stay `no_text_layer`), poor OCR layers are not re-OCR'd, and pre-Unicode Devanagari (`legacy_font`) text is not converted. These documents have no section rows.
+- State Act text is machine-extracted and not verbatim (see [State Acts](#state-acts-and-subordinate-legislation-v040)). PDFs with no text layer take archive.org's OCR where it exists (`archive_org_ocr`), else are OCR'd here in English, Hindi and, from v0.9.0, nine more Indian scripts (`tesseract_ocr`); poor OCR layers are not re-OCR'd, and pre-Unicode (`legacy_font`) text is not converted. Documents without text have no section rows.
 - Segmentation passes its confidence gate for 81.6% of documents with text, and this varies by State: from 59.7% (Sikkim), 62.3% (Madhya Pradesh) and 68.4% (Manipur) up to 98.1% (Puducherry). Margin notes interleaved with the text are only whitespace-normalised.
-- State Acts cover India Code as mirrored in mid-2024. State Act time layers (versions, amendment events) and State amendments from State Gazettes are not included. Subordinate legislation text is machine-extracted and not segmented into sections, and the mirror's 855 Central records are counted in the census but do not refresh the Central corpus.
+- State Acts cover India Code as mirrored in mid-2024, plus the Acts 16 State Gazettes on archive.org publish after it. Other States' Gazettes are missing from the mirror or not read (West Bengal's are bound 1939–1999 volumes; Goa has 4 items of 1962); 95 State Gazette items have no text (94 Odisha), and 48 print an Act without a number the parser reads.
+- `work_section_versions` applies only whole-section substitutions, insertions and omissions; a partial amendment ("for the words … substitute …") is listed in `clauses_since_text`, not applied. `valid_from` is null where the date an amendment took effect is not known.
+- archive.org fails to serve 10 files (HTTP 500 on every attempt): 8 Central Acts, among them the Wakf (Amendment) Act, 2013 and the Appropriation Act, 2016, 1 regulator instrument and 1 commencement notice. About 9 commencement dates may still carry a year OCR misread.
+- `regulator_instruments` holds what the regulators publish in the Gazette of India (regulations, notifications, orders), not their circulars and master directions, which are mostly not gazetted.
+- Subordinate legislation text is machine-extracted and not segmented into sections, and the mirror's 855 Central records are counted in the census but do not refresh the Central corpus.
 
 ---
 
 ## Roadmap
 
-[`PROCUREMENT_PLAN.md`](PROCUREMENT_PLAN.md) sets out the expansion: refreshing Central Acts to 2026 and adding the Constitution, a point-in-time layer (amendment events, historical section versions, commencement notifications, court rulings affecting validity), State Acts and state amendments, subordinate legislation, and per-record provenance. v0.4.0 delivers the State Acts and the subordinate catalogue from the India Code mirror, v0.5.0 the Central Acts the corpus lacked and v0.6.0 the text of subordinate legislation. v0.7.0 and v0.8.0 add Central Acts from PRS's gazette copies, the Constitution and Hindi OCR. Still to come: State Act time layers, State Gazette amendments, State Acts made after mid-2024, OCR in other Indian scripts, and Central Finance and Appropriation Acts after 2023.
+[`PROCUREMENT_PLAN.md`](PROCUREMENT_PLAN.md) sets out the expansion: refreshing Central Acts to 2026 and adding the Constitution, a point-in-time layer (amendment events, historical section versions, commencement notifications, court rulings affecting validity), State Acts and state amendments, subordinate legislation, and per-record provenance. v0.4.0 delivers the State Acts and the subordinate catalogue from the India Code mirror, v0.5.0 the Central Acts the corpus lacked and v0.6.0 the text of subordinate legislation. v0.7.0 and v0.8.0 add Central Acts from PRS's gazette copies, the Constitution and Hindi OCR. v0.9.0 reads the Gazettes: State Acts after mid-2024, Central Acts back to 1950 with the Finance and Appropriation Acts, regulators' gazetted instruments, commencement notifications, a section-level time layer for State and supplement Acts, and OCR in nine more Indian scripts. Still to come: State commencement notifications, applying partial amendments, the Central Act numbers still missing, and regulators' circulars.
 
 After v0.9.0, the direction is:
 
@@ -445,6 +527,7 @@ Licensing per source (v0.4.0, PROCUREMENT_PLAN §9):
 | India Code (`indiacode.nic.in`) | The primary source of every State Act row (`source_url`, `pdf_url`) | Statutory text is reproduced under s. 52(1)(q), as above. |
 | Internet Archive item `india-central-state-acts` | The PDF bytes (`mirror_url`, `source_sha256`), the retrieval path only | Carries the Public Domain Mark. |
 | Hugging Face dataset `RUDXLABS/india-central-state-acts` (revision `a2d2671`) | Per-Act metadata (titles, numbers, dates, links) | Factual metadata, redistributed; the dataset declares the same s. 52(1)(q) basis. |
+| Internet Archive collection `gazetteofindia` (Public Resource's mirror of the Gazette of India and the State Gazettes; v0.9.0) | State Acts after the India Code mirror, Central Acts from the Extraordinary Gazette, regulators' instruments and commencement notifications (`source_url`, `pdf_url`, `source_sha256`), and archive.org's OCR text of scans | Acts are reproduced under s. 52(1)(q)(ii), as above; other Gazette matter (regulations, notifications) under s. 52(1)(q)(i). |
 | This project | Structure, IDs, jurisdiction resolution, classification, segmentation and the catalogue | CC0 1.0. |
 
 **CC0 1.0 Universal applies to the project's own contributions only** (structure, metadata, annotations, IDs and reconstructions). It does not license the underlying statutory text. The packaging code and schemas are licensed under the **MIT License**. See [`LICENSE`](LICENSE) and [`PROCUREMENT_PLAN.md` §9](PROCUREMENT_PLAN.md#9-licensing-note-to-be-reviewed-before-v020).

@@ -15,7 +15,7 @@
     "regulator_name": {"type": "string", "minLength": 1},
     "statute": {"type": "string", "minLength": 1, "description": "The Act constituting the regulator"},
     "gazette_date": {"type": ["string", "null"], "format": "date"},
-    "gazette_id": {"type": ["string", "null"], "description": "eGazette ID, e.g. CG-DL-E-16082024-256436"},
+    "gazette_id": {"type": ["string", "null"], "pattern": "^[A-Z]{2}-[A-Z]{2,3}-[A-Z]-[0-9]{8}-[0-9]+$", "description": "eGazette ID, e.g. CG-DL-E-16082024-256436; null when archive.org gives none"},
     "title": {"type": ["string", "null"], "description": "The instrument's own name from its text ('These regulations may be called ...'), else the gazette Subject"},
     "instrument_type": {"type": "string", "enum": ["regulations", "rules", "order", "scheme", "guidelines", "bye_laws", "code", "draft", "notification"]},
     "subject": {"type": ["string", "null"], "description": "The eGazette Subject, as the mirror records it"},

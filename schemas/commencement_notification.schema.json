@@ -38,7 +38,8 @@
       "type": [
         "string",
         "null"
-      ]
+      ],
+      "pattern": "^[A-Z]{2}-[A-Z]{2,3}-[A-Z]-[0-9]{8}-[0-9]+$"
     },
     "ministry": {
       "type": [

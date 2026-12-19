@@ -57,7 +57,9 @@ Derived-table stage modules (`scripts/enrich/`) read these files through
   Resource's archive.org mirror (`in.gazette.{series}.*`, collection
   `gazetteofindia`) mapped to the jurisdiction whose Acts it publishes. Read
   by `scripts/crawlers/state_gazettes.py`, which tags each fetched gazette with
-  that code. Union territories without a legislature are not listed.
+  that code. Union territories without a legislature are not listed. `dated`
+  is `no` for a series whose items carry no date, only a Year in their
+  description: the crawler searches it whole and filters by that Year.
 - `regulators.csv` (v0.9.0): the regulators whose gazetted instruments
   `regulator_instruments` carries, with the phrase their Gazette of India items'
   Ministry/Department/Office fields carry, the Act constituting each and its

@@ -44,7 +44,7 @@ def test_a_table_without_a_config_is_refused() -> None:
         dataset_card(CARD, files)
 
 
-def test_the_repository_card_has_a_config_for_every_v060_table() -> None:
+def test_the_repository_card_has_a_config_for_every_v090_table() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     files = ["indian_central_acts.parquet", "indian_central_act_sections.parquet", "central_act_footnotes.parquet",
              "criminal_law_mappings.parquet", "indian_act_section_versions.parquet", "amendment_events.parquet",
@@ -52,7 +52,10 @@ def test_the_repository_card_has_a_config_for_every_v060_table() -> None:
              "indian_state_acts.parquet", "indian_state_act_documents.parquet",
              "indian_state_act_sections/IN-MH.parquet", "subordinate_legislation.parquet",
              "indian_central_acts_supplement.parquet", "indian_central_act_supplement_documents.parquet",
-             "indian_central_act_supplement_sections.parquet", "subordinate_legislation_texts/0.parquet"]
+             "indian_central_act_supplement_sections.parquet", "subordinate_legislation_texts/0.parquet",
+             "regulator_instruments.parquet", "commencement_notifications.parquet", "amendment_clauses.parquet",
+             "work_section_versions.parquet", "central_act_index.parquet", "constitution_amendment_events.parquet",
+             "state_act_amendments.parquet"]
     card = dataset_card(readme, files)
     for config, data_files in [("state_acts", "indian_state_acts.parquet"),
                                ("state_documents", "indian_state_act_documents.parquet"),
@@ -60,5 +63,8 @@ def test_the_repository_card_has_a_config_for_every_v060_table() -> None:
                                ("subordinate", "subordinate_legislation.parquet"),
                                ("central_supplement", "indian_central_acts_supplement.parquet"),
                                ("central_supplement_sections", "indian_central_act_supplement_sections.parquet"),
-                               ("subordinate_texts", "subordinate_legislation_texts/*.parquet")]:
+                               ("subordinate_texts", "subordinate_legislation_texts/*.parquet"),
+                               ("regulator_instruments", "regulator_instruments.parquet"),
+                               ("commencements", "commencement_notifications.parquet"),
+                               ("work_section_versions", "work_section_versions.parquet")]:
         assert f"- config_name: {config}\n  data_files: {data_files}\n" in card
