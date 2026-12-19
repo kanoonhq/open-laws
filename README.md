@@ -449,12 +449,15 @@ Licensing per source (v0.4.0, PROCUREMENT_PLAN §9):
 ## Citation (BibTeX)
 
 ```bibtex
-@dataset{kanoonhq_open_laws_2026,
-  author       = {KanoonHQ Team},
+@dataset{awasekar_open_laws_2026,
+  author       = {Awasekar, Sourabh},
   title        = {Open Laws India: Canonical Machine-Readable Indian Statutory Corpus},
-  version      = {v0.4.0},
+  version      = {v0.9.0},
   year         = {2026},
-  publisher    = {Hugging Face & GitHub},
-  url          = {https://github.com/kanoonhq/open-laws}
+  publisher    = {KanoonHQ},
+  url          = {https://github.com/kanoonhq/open-laws},
+  note         = {Hugging Face dataset kanoonhq/open-laws}
 }
 ```
+
+Author and maintainer: [Sourabh Awasekar](https://www.linkedin.com/in/awasekar). Published by [KanoonHQ](https://kanoonhq.in). [`CITATION.cff`](CITATION.cff) has the same citation in Citation File Format.

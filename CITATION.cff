@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this dataset, please cite it as below."
+type: dataset
+title: "Open Laws India: Canonical Machine-Readable Indian Statutory Corpus"
+version: v0.9.0
+authors:
+  - given-names: Sourabh
+    family-names: Awasekar
+    affiliation: KanoonHQ
+    website: "https://www.linkedin.com/in/awasekar"
+repository-code: "https://github.com/kanoonhq/open-laws"
+url: "https://huggingface.co/datasets/kanoonhq/open-laws"
+license: CC0-1.0
+keywords:
+  - law
+  - India
+  - statutes
+  - legislation
+preferred-citation:
+  type: data
+  title: "Open Laws India: Canonical Machine-Readable Indian Statutory Corpus"
+  version: v0.9.0
+  year: 2026
+  authors:
+    - given-names: Sourabh
+      family-names: Awasekar
+      affiliation: KanoonHQ
+      website: "https://www.linkedin.com/in/awasekar"
+  publisher:
+    name: KanoonHQ
+    website: "https://kanoonhq.in"
+  url: "https://github.com/kanoonhq/open-laws"
