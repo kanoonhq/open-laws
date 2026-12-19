@@ -85,14 +85,14 @@ def section_numbers(text: str) -> list[str]:
 
 
 def ocr_year(year: str, published: str | None) -> str:
-    """year as printed, or, where OCR read a 19xx year as 10xx ("1st April,
-    1054" in a 1954 gazette), the 19xx year when it is within five years of
-    the gazette's."""
-    if published and year.startswith("10") and len(year) == 4:
-        fixed = "19" + year[2:]
-        if abs(int(fixed) - int(published[:4])) <= 5:
-            return fixed
-    return year
+    """year as printed, or, when it is more than five years before the
+    gazette's (OCR read "1962" as "1902", "1954" as "1054"), the one year
+    within five years of the gazette's that differs from it in one digit."""
+    if not published or not year.isdigit() or int(year) >= int(published[:4]) - 5:
+        return year
+    near = range(int(published[:4]) - 5, int(published[:4]) + 6)
+    fixes = {y for y in near if len(str(y)) == len(year) and sum(a != b for a, b in zip(str(y), year)) == 1}
+    return str(fixes.pop()) if len(fixes) == 1 else year
 
 
 def appointments(text: str, published: str | None = None, subject: str = "") -> list[dict]:

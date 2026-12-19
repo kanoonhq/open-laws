@@ -148,6 +148,9 @@ def test_commencement_notifications_are_parsed_and_date_notified_amendments() ->
                                          "Central Government hereby appoints the 1st day of April, 1054, as the date "
                                          "on which the said Act shall come into force.", "1954-03-18")
     assert [a["commencement_date"] for a in misread] == ["1954-04-01"]  # OCR read 1954 as 1054
+    assert commencements.ocr_year("1902", "1962-09-24") == "1962"
+    assert commencements.ocr_year("1931", "1951-12-10") == "1951"
+    assert commencements.ocr_year("1950", "1951-12-10") == "1950"  # within five years: as printed
 
     t = tables()
     t[commencements.FILE] = [{"id": "n:1", "work_id": "in-as/act/2010/7", "commencement_date": "2011-01-01",
