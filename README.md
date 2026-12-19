@@ -419,6 +419,11 @@ print(f"Loaded {len(df)} sections across {df['act_id'].nunique()} acts.")
 
 [`PROCUREMENT_PLAN.md`](PROCUREMENT_PLAN.md) sets out the expansion: refreshing Central Acts to 2026 and adding the Constitution, a point-in-time layer (amendment events, historical section versions, commencement notifications, court rulings affecting validity), State Acts and state amendments, subordinate legislation, and per-record provenance. v0.4.0 delivers the State Acts and the subordinate catalogue from the India Code mirror, v0.5.0 the Central Acts the corpus lacked and v0.6.0 the text of subordinate legislation. v0.7.0 and v0.8.0 add Central Acts from PRS's gazette copies, the Constitution and Hindi OCR. Still to come: State Act time layers, State Gazette amendments, State Acts made after mid-2024, OCR in other Indian scripts, and Central Finance and Appropriation Acts after 2023.
 
+After v0.9.0, the direction is:
+
+- **v1.0, API and MCP server.** Search, the law as it stood on any date, and every answer citing its source Gazette, for applications and AI agents. The corpus itself stays open under CC0.
+- **Labour and employment compliance.** A structured layer over labour law, Central and State: obligations, deadlines, filings, penalties, and to whom each applies (State, establishment size, industry).
+
 ---
 
 ## Legal & Copyright Status
