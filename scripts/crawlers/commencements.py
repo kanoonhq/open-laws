@@ -36,6 +36,7 @@ from urllib.parse import urlencode
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from enrich import gazette_id  # noqa: E402
 from crawlers.client import DEFAULT_USER_AGENT, MAX_PER_HOST, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
 from crawlers.egazette import description_fields  # noqa: E402
 from crawlers.mirror import MirrorError  # noqa: E402
@@ -64,7 +65,7 @@ def notices(search: dict) -> list[dict]:
         subject = fields.get("Subject", "")
         if NOTICE.search(subject):
             out.append({"identifier": doc["identifier"], "date": str(doc.get("date", ""))[:10],
-                        "gazette_id": fields.get("Gazette ID"), "ministry": fields.get("Ministry"),
+                        "gazette_id": gazette_id(fields.get("Gazette ID")), "ministry": fields.get("Ministry"),
                         "subject": subject})
     return out
 

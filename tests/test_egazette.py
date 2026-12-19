@@ -87,3 +87,12 @@ def test_a_state_gazette_stored_under_a_broken_name_still_has_a_pdf() -> None:
     proper = {"files": [{"name": "a.pdf", "source": "original", "sha1": "j"},
                         {"name": "a.pdf-", "source": "original", "sha1": "k"}]}
     assert state_gazettes.original(proper, ".pdf") == ("a.pdf", "j")
+
+
+def test_a_gazette_id_is_the_e_gazette_id_or_none() -> None:
+    from enrich import gazette_id
+
+    assert gazette_id("CG-DL-E-16082024-256436") == "CG-DL-E-16082024-256436"
+    assert gazette_id("CG-MH-E-09012020-215233 Download: gvGazette$ctl04$imgbtndownload") == "CG-MH-E-09012020-215233"
+    assert gazette_id("NOT available ( 149052 )") is None
+    assert gazette_id(None) is None

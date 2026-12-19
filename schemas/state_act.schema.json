@@ -39,7 +39,7 @@
       "type": "string", "enum": ["extracted", "legacy_font", "no_text_layer", "extraction_failed", "not_a_pdf", "no_document"],
       "description": "Best text_status among its documents (extracted > legacy_font > no_text_layer > extraction_failed > not_a_pdf); no_document only when it has no PDF"
     },
-    "source_url": {"type": "string", "pattern": "^https://www\\.indiacode\\.nic\\.in/", "description": "India Code handle of its lowest DSpace item; for a work without a PDF, the India Code page its record was listed on"},
+    "source_url": {"type": "string", "pattern": "^https://(www\\.indiacode\\.nic\\.in|archive\\.org/details)/", "description": "India Code handle of its lowest DSpace item; for a work without a PDF, the India Code page its record was listed on; for a state_gazette work, the archive.org page of its Gazette"},
     "pdf_url": {"type": ["string", "null"], "description": "India Code bitstream URL of that item's PDF"},
     "mirror_url": {"type": ["string", "null"], "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path)"},
     "source_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of that PDF"}

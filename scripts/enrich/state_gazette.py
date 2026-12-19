@@ -179,11 +179,11 @@ def parse_all(text: str) -> list[dict]:
 
 
 def act_text(text: str, year: str, number: str) -> str:
-    """The part of a gazette's text that is Act number/year: the whole text
-    unless the gazette publishes several Acts (parse_all)."""
-    acts = parse_all(text)
-    if len(acts) > 1:
-        for act in acts:
-            if (act["year"], act["number"]) == (str(year), str(number).lstrip("0") or "0"):
-                return text[act["start"]:act["end"]]
+    """The part of a gazette's text that is Act number/year, as parse_all
+    spans it (the span its document text is cut to: a gazette may publish
+    several Acts, or other matter before its one Act); the whole text when
+    parse_all does not find it."""
+    for act in parse_all(text):
+        if (act["year"], act["number"]) == (str(year), str(number).lstrip("0") or "0"):
+            return text[act["start"]:act["end"]]
     return text

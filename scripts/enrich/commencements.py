@@ -32,7 +32,7 @@ from collections.abc import Mapping
 
 import pyarrow as pa
 
-from enrich import V090, Coverage, DerivedTable, Row, Rows, counts
+from enrich import V090, Coverage, DerivedTable, Row, Rows, counts, gazette_id
 from enrich.dates import MONTHS, iso_date
 
 FILE = "commencement_notifications.parquet"
@@ -130,7 +130,7 @@ def build(tables: Mapping[str, Rows]) -> Rows:
             work = (resolver.resolve(clauses_stage.CENTRAL, a["act_name"], a["act_year"], a["act_year"])
                     if a["act_name"] else None)
             rows.append({"id": f"{notice['identifier']}:{n}", "gazette_date": notice["date"] or None,
-                         "gazette_id": notice.get("gazette_id"), "ministry": notice.get("ministry"),
+                         "gazette_id": gazette_id(notice.get("gazette_id")), "ministry": notice.get("ministry"),
                          "act_citation": a["act_citation"], "act_year": a["act_year"],
                          "work_id": work["work_id"] if work else None,
                          **{k: a[k] for k in ("commencement_date", "provisions", "whole_act", "sections",

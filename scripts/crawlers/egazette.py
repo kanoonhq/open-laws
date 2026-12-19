@@ -48,6 +48,7 @@ from urllib.parse import quote, urlencode
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import extract_mirror_texts as extractor  # noqa: E402
+from enrich import gazette_id  # noqa: E402
 from crawlers.client import DEFAULT_USER_AGENT, MAX_PER_HOST, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
 from crawlers.mirror import MirrorError, follow  # noqa: E402
 
@@ -97,7 +98,7 @@ def items(search: dict) -> list[dict]:
         subject = fields.get("Subject", "")
         if is_act(subject):
             out.append({"identifier": doc["identifier"], "date": str(doc.get("date", ""))[:10],
-                        "subject": subject, "gazette_id": fields.get("Gazette ID")})
+                        "subject": subject, "gazette_id": gazette_id(fields.get("Gazette ID"))})
     return out
 
 

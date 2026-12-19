@@ -110,6 +110,13 @@ def test_a_gazette_of_several_acts_gives_each_act_and_its_own_text() -> None:
     assert state_gazette.act_text(HARYANA, "2025", "10") == HARYANA  # a gazette of one Act: all of it
 
 
+def test_the_one_numbered_act_of_a_gazette_is_cut_where_its_document_is() -> None:
+    gazette = HARYANA_TWO.replace("HARYANA ACT NO. 1 OF 2016", "")  # the second Act has lost its number
+    (act,) = state_gazette.parse_all(gazette)
+    assert act["end"] < len(gazette)
+    assert state_gazette.act_text(gazette, "2015", "13") == gazette[act["start"]:act["end"]]
+
+
 def test_republished_acts_of_parliament_are_not_state_acts_but_parliamentary_affairs_is_no_bar() -> None:
     assert state_gazette.parse(REPUBLISHED)["kind"] == "not_an_act"
     assert state_gazette.parse_all(REPUBLISHED) == []

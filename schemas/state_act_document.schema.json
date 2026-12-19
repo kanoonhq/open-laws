@@ -43,7 +43,7 @@
     },
     "section_count": {"type": "integer", "minimum": 0, "description": "The document's section rows in indian_state_act_sections (0 unless segmented)"},
     "text_chars": {"type": ["integer", "null"], "minimum": 0, "description": "Length of the whitespace-normalised text that the document's indian_state_act_sections rows tile (their full_text lengths sum to it, less at most one space per cut); null unless text_status is extracted"},
-    "source_url": {"type": "string", "pattern": "^https://", "description": "India Code handle of the DSpace item (always, for State documents); for a supplement document from outside the mirror, the page it was found on"},
+    "source_url": {"type": "string", "pattern": "^https://", "description": "India Code handle of the DSpace item; for a document from outside the mirror (a supplement or State Gazette document), the page it was found on"},
     "pdf_url": {"type": "string", "description": "India Code bitstream URL of the PDF; its PRS or Hugging Face URL for a supplement document from outside the mirror"},
     "mirror_url": {"type": ["string", "null"], "pattern": "^https://archive\\.org/download/india-central-state-acts/pdfs-[0-9a-f]{2}\\.zip/[0-9a-f]{64}\\.pdf$", "description": "The PDF in the archive.org mirror (retrieval path); null only for a supplement document from outside the mirror"},
     "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the PDF"}

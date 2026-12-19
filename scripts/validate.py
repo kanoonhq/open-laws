@@ -612,9 +612,12 @@ def state_code_errors(tables: dict[str, Rows]) -> list[str]:
 
 
 def gazette_work_ids(tables: dict[str, Rows]) -> set[str]:
-    """Central supplement works from outside the India Code mirror (v0.7.0)."""
-    return {w["work_id"] for w in tables.get(central_supplement_stage.FILE, [])
-            if w.get("source", central_supplement_stage.MIRROR_SOURCE) != central_supplement_stage.MIRROR_SOURCE}
+    """Works from outside the India Code mirror: Central supplement works
+    (v0.7.0) and State Acts read from State Gazettes (v0.9.0)."""
+    return ({w["work_id"] for w in tables.get(central_supplement_stage.FILE, [])
+             if w.get("source", central_supplement_stage.MIRROR_SOURCE) != central_supplement_stage.MIRROR_SOURCE}
+            | {w["work_id"] for w in tables.get(state_acts_stage.FILE, [])
+               if w.get("source", state_acts_stage.MIRROR_SOURCE) != state_acts_stage.MIRROR_SOURCE})
 
 
 def mirror_url_errors(tables: dict[str, Rows]) -> list[str]:
@@ -635,9 +638,9 @@ def mirror_url_errors(tables: dict[str, Rows]) -> list[str]:
 
 
 def state_source_errors(tables: dict[str, Rows]) -> list[str]:
-    """Every State document is an India Code DSpace item (dspace_item set,
-    source_url its handle), as is every mirror supplement document; only a
-    gazette supplement document has neither."""
+    """Every mirror document, State or supplement, is an India Code DSpace
+    item (dspace_item set, source_url its handle); a gazette document (a
+    supplement or State Gazette work's) has neither."""
     gazette = gazette_work_ids(tables)
     bad = []
     for name in (state_acts_stage.DOCUMENTS_FILE, central_supplement_stage.DOCUMENTS_FILE):

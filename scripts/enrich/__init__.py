@@ -21,6 +21,7 @@ are not covered by the registry: they are written in validate.py.
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -83,6 +84,17 @@ class DerivedTable:
     coverage: Callable[[Rows], Coverage]
     since: tuple[int, int, int] = (0, 3, 0)
     partition: Callable[[Row], str] | None = None
+
+
+GAZETTE_ID = re.compile(r"\b[A-Z]{2}-[A-Z]{2,3}-[A-Z]-\d{8}-\d+\b")  # e.g. CG-DL-E-16082024-256436
+
+
+def gazette_id(value: str | None) -> str | None:
+    """The e-Gazette ID in an archive.org description's Gazette ID field, or
+    None: the field also reads "NOT available ( 149052 )" or carries page
+    residue ("CG-MH-E-09012020-215233 Download: gvGazette$ctl04$...")."""
+    found = GAZETTE_ID.search(value or "")
+    return found[0] if found else None
 
 
 def unique_ids(bases: Iterable[str]) -> list[str]:

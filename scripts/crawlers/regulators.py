@@ -41,6 +41,7 @@ from urllib.parse import urlencode
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import extract_mirror_texts as extractor  # noqa: E402
+from enrich import gazette_id  # noqa: E402
 from crawlers.client import DEFAULT_USER_AGENT, MAX_PER_HOST, PoliteClient, RetryExhausted, RobotsDisallowed  # noqa: E402
 from crawlers.egazette import EGAZETTE_URL, description_fields, with_ocr  # noqa: E402
 from crawlers.mirror import MirrorError  # noqa: E402
@@ -84,7 +85,7 @@ def items(search: dict, regulator: dict[str, str]) -> list[dict]:
         out.append({"regulator": regulator["code"], "identifier": doc["identifier"],
                     "date": str(doc.get("date", ""))[:10],
                     "subject": "" if subject.lower() in ("not available", "not applicable") else subject,
-                    "gazette_id": fields.get("Gazette ID") or None,
+                    "gazette_id": gazette_id(fields.get("Gazette ID")),
                     "egazette_url": original_url[0] if original_url else None})
     return out
 

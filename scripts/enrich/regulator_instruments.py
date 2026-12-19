@@ -30,7 +30,7 @@ from pathlib import Path
 
 import pyarrow as pa
 
-from enrich import CURATED_DIR, V090, Coverage, DerivedTable, Row, Rows, counts, unique_ids
+from enrich import CURATED_DIR, V090, Coverage, DerivedTable, Row, Rows, counts, gazette_id, unique_ids
 from enrich import segment as segmenter
 from enrich.state_act_documents import classify_text, extractor_of
 from enrich.state_acts import INT32, STRING
@@ -87,7 +87,8 @@ def build(tables: Mapping[str, Rows]) -> Rows:
         return []
     regulators = read_regulators()
     texts = {t["sha256"]: t for t in tables.get(REGULATOR_TEXTS, [])}
-    items = sorted(items, key=lambda i: (i["date"], i["gazette_id"] or i["identifier"], i["sha256"]))
+    items = sorted(({**i, "gazette_id": gazette_id(i["gazette_id"])} for i in items),
+                   key=lambda i: (i["date"], i["gazette_id"] or i["identifier"], i["sha256"]))
     rows: Rows = []
     for item in items:
         record = texts.get(item["sha256"]) or {"text": None}
