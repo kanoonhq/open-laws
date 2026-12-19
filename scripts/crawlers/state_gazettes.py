@@ -218,19 +218,27 @@ def main(argv: list[str] | None = None) -> int:
         entry = line = None
         try:
             meta = client.get(f"https://archive.org/metadata/{item['identifier']}")
-            metadata = json.loads(meta.body) if meta.status == 200 else {}
+            if meta.status != 200:
+                raise RetryExhausted(f"metadata HTTP {meta.status}")
+            metadata = json.loads(meta.body)
             djvu, pdf = original(metadata, "_djvu.txt"), original(metadata, ".pdf")
             if djvu is None and pdf is None:
                 return {**item, "kind": "no_text"}, None
             record = ocr_text = None
             if djvu is not None:
-                _, body, _, _ = download(client, item["identifier"], djvu[0])
-                ocr_text = body.read_text(encoding="utf-8", errors="replace")
-                line = {**item, **verdict(ocr_text)}
-            else:
+                try:
+                    _, body, _, _ = download(client, item["identifier"], djvu[0])
+                except RetryExhausted:
+                    if pdf is None:
+                        raise
+                    djvu = None  # archive.org fails to serve its OCR text: read the PDF instead
+                else:
+                    ocr_text = body.read_text(encoding="utf-8", errors="replace")
+                    line = {**item, **verdict(ocr_text)}
+            if djvu is None:
                 url, body, sha256, retrieved = fetch_pdf(item, pdf)
                 with body.open("rb") as head:
-                    if head.read(5) != b"%PDF-":
+                    if b"%PDF-" not in head.read(1024):  # some carry blank lines before the header
                         return {**item, "kind": "no_text", "note": f"{pdf[0]} is not a PDF"}, None
                 scan = scans / f"{sha256}.json"
                 record = json.loads(scan.read_text(encoding="utf-8")) if scan.exists() else text_record(body, sha256)
