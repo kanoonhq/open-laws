@@ -84,14 +84,19 @@ def section_numbers(text: str) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def ocr_year(year: str, published: str | None) -> str:
-    """year as printed, or, when it is more than five years before the
-    gazette's (OCR read "1962" as "1902", "1954" as "1054"), the one year
-    within five years of the gazette's that differs from it in one digit."""
-    if not published or not year.isdigit() or int(year) >= int(published[:4]) - 5:
+def ocr_year(year: str, published: str | None, cited_year: str | None = None) -> str:
+    """year as printed, or, when it is more than five years from the
+    gazette's (OCR read "1962" as "1902", "1954" as "1064"), the one year
+    within five years of the gazette's that differs from it in one digit. A
+    later year is kept when the Act cited is itself later than the gazette's
+    date (archive.org dated the item wrongly)."""
+    if not published or not year.isdigit():
         return year
-    near = range(int(published[:4]) - 5, int(published[:4]) + 6)
-    fixes = {y for y in near if len(str(y)) == len(year) and sum(a != b for a, b in zip(str(y), year)) == 1}
+    gazette = int(published[:4])
+    if abs(int(year) - gazette) <= 5 or (int(year) > gazette and cited_year and int(cited_year) > gazette + 1):
+        return year
+    fixes = {y for y in range(gazette - 5, gazette + 6)
+             if len(str(y)) == len(year) and sum(a != b for a, b in zip(str(y), year)) == 1}
     return str(fixes.pop()) if len(fixes) == 1 else year
 
 
@@ -112,7 +117,7 @@ def appointments(text: str, published: str | None = None, subject: str = "") -> 
         else:
             day, month = (m[1], m[2]) if m[1] else (m[4], m[3])
             day = DAY_WORD.get(re.sub(r"[\s-]+", "-", day.lower()), day)
-            date = iso_date(ocr_year(m[5], published), MONTHS[month.lower()], day)
+            date = iso_date(ocr_year(m[5], published, cited[2] if cited else None), MONTHS[month.lower()], day)
             provisions_text, territory = m[6], m[7]
         if date is None or date < "1800":  # a year OCR misread past repair
             continue

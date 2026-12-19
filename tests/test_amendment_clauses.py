@@ -151,6 +151,8 @@ def test_commencement_notifications_are_parsed_and_date_notified_amendments() ->
     assert commencements.ocr_year("1902", "1962-09-24") == "1962"
     assert commencements.ocr_year("1931", "1951-12-10") == "1951"
     assert commencements.ocr_year("1950", "1951-12-10") == "1950"  # within five years: as printed
+    assert commencements.ocr_year("1964", "1954-02-09", "1953") == "1954"
+    assert commencements.ocr_year("2013", "2000-03-15", "2012") == "2013"  # a 2013 gazette archive.org dated 2000
 
     t = tables()
     t[commencements.FILE] = [{"id": "n:1", "work_id": "in-as/act/2010/7", "commencement_date": "2011-01-01",
