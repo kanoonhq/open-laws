@@ -15,6 +15,11 @@ upload_large_folder, which resumes after an interruption. --verify lists the
 repo and checks every PDF is there with the SHA-256 it is named by (for a PDF
 stored as a plain git blob, not LFS, its blob id against the local body's).
 
+--gazettes instead backs up the gazette PDFs from archive.org's Public Resource
+gazette collection that the e-Gazette, State Gazette and regulator crawls fetched
+(every `ok` record with a sha256), each checked against its SHA-256, to the same
+pdfs/ layout. Scans read through archive.org's OCR text have no PDF here.
+
 --prune-local then deletes local PDF bodies the Hub has verified and whose
 text is usable (text_status extracted), keeping the rest for future OCR, and
 the WARC files (a second copy of the same bodies) and the staging folder.
@@ -55,6 +60,11 @@ State Acts, Central supplement and subordinate legislation, from the India Code 
 - `texts/{sha256[:2]}/{sha256}.json`: the text record extracted from each (pdftotext, or tesseract
   OCR with its language and confidence), which the build reads.
 
+The same `pdfs/` folder also holds the gazette PDFs behind the e-Gazette Central Acts, the State
+Gazette Acts and the regulator instruments, from Public Resource's gazette collection on archive.org
+([archive.org/details/gazetteofindia](https://archive.org/details/gazetteofindia)). Their text is in
+the dataset rows, not under `texts/`.
+
 The gazette PDFs of the Central supplement's `prs` and `constitution` rows are in
 kanoonhq/open-laws under `pdfs/`.
 """
@@ -62,6 +72,43 @@ kanoonhq/open-laws under `pdfs/`.
 
 def mirror_pdfs(cache: Path) -> list[str]:
     return sorted({r["sha256"] for r in map(json.loads, (cache / "pdfs.jsonl").read_text().splitlines()) if r["ok"]})
+
+
+GAZETTE_CACHES = {"egazette": "acts.jsonl", "state_gazettes": "acts.jsonl", "regulators": "items.jsonl"}
+
+
+def gazette_pdfs(cache_root: Path) -> dict[str, Path]:
+    """sha256 -> cached PDF body, for every ok gazette record with one, each body verified."""
+    pdfs = {}
+    for name, listing in GAZETTE_CACHES.items():
+        d = cache_root / name
+        for record in map(json.loads, (d / listing).read_text(encoding="utf-8").splitlines()):
+            if not (record.get("ok") and record.get("sha256")):
+                continue
+            body = PoliteClient.body_path(d / "http", record["sha256"])
+            if hashlib.sha256(body.read_bytes()).hexdigest() != record["sha256"]:
+                raise ValueError(f"{body}: SHA-256 does not match {record['sha256']}")
+            pdfs[record["sha256"]] = body
+    return pdfs
+
+
+def push_gazettes(cache_root: Path, stage_dir: Path, repo_id: str, upload: bool, verify: bool) -> int:
+    pdfs = gazette_pdfs(cache_root)
+    print(f"{len(pdfs)} gazette PDFs, {sum(p.stat().st_size for p in pdfs.values()) / 1e9:.2f} GB")
+    if upload:
+        from huggingface_hub import HfApi
+        for sha, body in pdfs.items():
+            dst = stage_dir / "pdfs" / sha[:2] / f"{sha}.pdf"
+            if not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                os.link(body, dst)
+        HfApi().upload_large_folder(repo_id=repo_id, repo_type="dataset", folder_path=str(stage_dir))
+    if verify:
+        hub = hub_pdfs(repo_id)
+        missing = [s for s, body in pdfs.items() if not on_hub(s, hub.get(s), body)]
+        print(f"Hub: {len(hub)} PDFs; {len(missing)} of {len(pdfs)} gazette PDFs missing or with a different SHA-256")
+        return 1 if missing else 0
+    return 0
 
 
 def stage(cache: Path, shas: list[str], out: Path) -> None:
@@ -104,7 +151,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--upload", action="store_true")
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--prune-local", action="store_true", help="after --verify passes")
+    parser.add_argument("--gazettes", action="store_true",
+                        help="back up the e-Gazette, State Gazette and regulator PDFs instead")
     args = parser.parse_args(argv)
+    if args.gazettes:
+        return push_gazettes(ROOT / ".cache", ROOT / ".cache" / "hub_gazettes", args.repo_id,
+                             args.upload, args.verify)
     shas = mirror_pdfs(args.cache_dir)
     present = [s for s in shas if PoliteClient.body_path(args.cache_dir / "http", s).exists()]
     print(f"{len(shas)} mirror PDFs, {len(present)} cached locally")
