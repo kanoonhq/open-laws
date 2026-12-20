@@ -64,6 +64,7 @@ Writes one self-contained HTML page (no network) that browses a built `data/`: e
 HF_TOKEN=... python scripts/push_to_hub.py [--dry-run]   # DATASET_CARD.md (as README.md), CHANGELOG.md, manifest and data files
 python scripts/push_gazette_pdfs.py                       # prs and constitution PDFs -> kanoonhq/open-laws pdfs/
 python scripts/push_mirror_pdfs.py --upload [--verify] [--prune-local]   # mirror PDFs + text records -> kanoonhq/open-laws-pdfs
+python scripts/push_mirror_pdfs.py --gazettes --upload [--verify]           # e-Gazette, State Gazette, regulator PDFs -> same repo
 ```
 
 `push_to_hub.py` refuses to upload when a Parquet table in the manifest has no config in the dataset card's front matter, or a config names a file not in the manifest. A partitioned table's config is written as the glob `{table}/*.parquet`.

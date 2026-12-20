@@ -239,7 +239,7 @@ print(f"{len(df)} sections across {df['act_id'].nunique()} Acts")
 | The Ministry of Law and Justice's text of the Constitution (as on 1 May 2026) | The Constitution |
 | [Public Resource](https://public.resource.org)'s mirror of the Gazette of India and the State Gazettes on archive.org (`gazetteofindia`) | State Acts after mid-2024, Acts of Parliament from the Extraordinary Gazette, regulators' instruments, commencement notifications |
 
-India Code and legislative.gov.in refuse this project's crawler (HTTP 403), and it never spoofs a browser, so India Code is read through the mirror; rows still cite India Code as their primary source. Every row carries `source_url`, `pdf_url` and the PDF's `source_sha256`. The PDFs are backed up in [`kanoonhq/open-laws-pdfs`](https://huggingface.co/datasets/kanoonhq/open-laws-pdfs) (India Code mirror) and under `pdfs/` here (PRS and Constitution). Details: [docs/sources.md](https://github.com/kanoonhq/open-laws/blob/main/docs/sources.md).
+India Code and legislative.gov.in refuse this project's crawler (HTTP 403), and it never spoofs a browser, so India Code is read through the mirror; rows still cite India Code as their primary source. Every row carries `source_url`, `pdf_url` and the PDF's `source_sha256`. The PDFs are backed up in [`kanoonhq/open-laws-pdfs`](https://huggingface.co/datasets/kanoonhq/open-laws-pdfs) (India Code mirror, e-Gazette, State Gazette and regulator PDFs) and under `pdfs/` here (PRS and Constitution). Details: [docs/sources.md](https://github.com/kanoonhq/open-laws/blob/main/docs/sources.md).
 
 ## Legal and copyright status
 

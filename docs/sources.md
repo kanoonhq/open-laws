@@ -59,6 +59,6 @@ All text outside the verbatim Central corpus is **machine-extracted and not proo
 The build reads text records only, so PDFs are needed only to re-extract text.
 
 - [`kanoonhq/open-laws`](https://huggingface.co/datasets/kanoonhq/open-laws) holds the `prs` and `constitution` PDFs as `pdfs/{sha256}.pdf` (`scripts/push_gazette_pdfs.py`).
-- [`kanoonhq/open-laws-pdfs`](https://huggingface.co/datasets/kanoonhq/open-laws-pdfs) backs up the India Code mirror's PDFs and their text records as `pdfs/{sha256[:2]}/{sha256}.pdf` and `texts/{sha256[:2]}/{sha256}.json` (`scripts/push_mirror_pdfs.py`).
+- [`kanoonhq/open-laws-pdfs`](https://huggingface.co/datasets/kanoonhq/open-laws-pdfs) backs up the India Code mirror's PDFs and their text records as `pdfs/{sha256[:2]}/{sha256}.pdf` and `texts/{sha256[:2]}/{sha256}.json` (`scripts/push_mirror_pdfs.py`), and, in the same `pdfs/` layout, the 6,275 e-Gazette, State Gazette and regulator PDFs the crawlers fetched from archive.org (`--gazettes`; their text is in the dataset rows). Commencement notices and scans read through archive.org's OCR text have no PDF there.
 
 A row's `source_sha256` names its PDF in either place.
