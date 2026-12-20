@@ -548,4 +548,4 @@ Licensing per source (v0.4.0, PROCUREMENT_PLAN §9):
 }
 ```
 
-Author and maintainer: [Sourabh Awasekar](https://www.linkedin.com/in/awasekar). Published by [KanoonHQ](https://kanoonhq.in). [`CITATION.cff`](CITATION.cff) has the same citation in Citation File Format.
+Author and maintainer: [Sourabh Awasekar](https://awasekar.com). Published by [KanoonHQ](https://kanoonhq.in). [`CITATION.cff`](CITATION.cff) has the same citation in Citation File Format.

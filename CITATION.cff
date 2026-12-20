@@ -7,7 +7,7 @@ authors:
   - given-names: Sourabh
     family-names: Awasekar
     affiliation: KanoonHQ
-    website: "https://www.linkedin.com/in/awasekar"
+    website: "https://awasekar.com"
 repository-code: "https://github.com/kanoonhq/open-laws"
 url: "https://huggingface.co/datasets/kanoonhq/open-laws"
 license: CC0-1.0
@@ -25,7 +25,7 @@ preferred-citation:
     - given-names: Sourabh
       family-names: Awasekar
       affiliation: KanoonHQ
-      website: "https://www.linkedin.com/in/awasekar"
+      website: "https://awasekar.com"
   publisher:
     name: KanoonHQ
     website: "https://kanoonhq.in"
