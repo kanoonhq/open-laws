@@ -2,7 +2,7 @@
 
 All notable changes to Open Laws India are recorded here. Versions follow the dataset release tags.
 
-## v0.9.0 (unreleased)
+## v0.9.0 (2026-12-21)
 
 Gazettes as sources: State Acts after the India Code mirror, Central Acts back to 1950 from the Extraordinary Gazette of India, regulators' instruments, and commencement notifications; and a section-level time layer for State and supplement Acts. Every new source is a Gazette as Public Resource mirrors it on archive.org.
 
