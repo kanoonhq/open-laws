@@ -4,6 +4,8 @@ config reads all of its parts."""
 
 from __future__ import annotations
 
+import json
+import re
 import sys
 
 import pytest
@@ -45,7 +47,7 @@ def test_a_table_without_a_config_is_refused() -> None:
 
 
 def test_the_repository_card_has_a_config_for_every_v090_table() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "DATASET_CARD.md").read_text(encoding="utf-8")
     files = ["indian_central_acts.parquet", "indian_central_act_sections.parquet", "central_act_footnotes.parquet",
              "criminal_law_mappings.parquet", "indian_act_section_versions.parquet", "amendment_events.parquet",
              "judicial_events.parquet", "jurisdictions.parquet", "state_amendments.parquet",
@@ -68,3 +70,18 @@ def test_the_repository_card_has_a_config_for_every_v090_table() -> None:
                                ("commencements", "commencement_notifications.parquet"),
                                ("work_section_versions", "work_section_versions.parquet")]:
         assert f"- config_name: {config}\n  data_files: {data_files}\n" in card
+
+
+def test_the_card_cites_the_manifest_version() -> None:
+    card = (ROOT / "DATASET_CARD.md").read_text(encoding="utf-8")
+    version = json.loads((ROOT / "data" / "manifest.json").read_text(encoding="utf-8"))["version"]
+    assert f"Version **{version}**" in card
+    assert f"version      = {{{version}}}" in card
+
+
+def test_the_card_links_only_to_files_the_hub_holds() -> None:
+    """Only the card, CHANGELOG.md, the manifest and the data go to the Hub, so
+    any other link in the card must be absolute."""
+    card = (ROOT / "DATASET_CARD.md").read_text(encoding="utf-8")
+    relative = [link for link in re.findall(r"\]\(([^)#]+)", card) if "://" not in link]
+    assert set(relative) <= {"CHANGELOG.md"}, relative

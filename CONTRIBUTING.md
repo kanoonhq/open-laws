@@ -36,7 +36,7 @@ python scripts/validate.py
 
 ### The India Code mirror (v0.4.0)
 
-The State Act and subordinate tables are built from a mirror of India Code, because India Code refuses this project's crawler (see the README, *Mirror provenance*). The mirror inputs live in `.cache/mirror/` (gitignored). The build fails without them:
+The State Act and subordinate tables are built from a mirror of India Code, because India Code refuses this project's crawler (see [`docs/sources.md`](docs/sources.md#why-india-code-is-not-crawled-directly)). The mirror inputs live in `.cache/mirror/` (gitignored). The build fails without them:
 
 ```bash
 # 1. Fetch the pinned HF metadata and the State Act PDFs from archive.org.
