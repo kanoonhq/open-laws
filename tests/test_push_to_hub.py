@@ -83,5 +83,6 @@ def test_the_card_links_only_to_files_the_hub_holds() -> None:
     """Only the card, CHANGELOG.md, the manifest and the data go to the Hub, so
     any other link in the card must be absolute."""
     card = (ROOT / "DATASET_CARD.md").read_text(encoding="utf-8")
-    relative = [link for link in re.findall(r"\]\(([^)#]+)", card) if "://" not in link]
+    relative = [link for link in re.findall(r"\]\(([^)#]+)", card)
+                if "://" not in link and not link.startswith("mailto:")]
     assert set(relative) <= {"CHANGELOG.md"}, relative
