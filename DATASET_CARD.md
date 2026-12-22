@@ -258,7 +258,7 @@ Government works otherwise carry government copyright (s. 17(d), s. 28). The sta
 ## Roadmap
 
 - **Data:** State commencement notifications; applying partial amendments to reconstruct wording; the Central Act numbers still missing; regulators' circulars and master directions.
-- **v1.0, API and MCP server:** search, the law as it stood on any date, and every answer citing its source Gazette, for applications and AI agents. The corpus itself stays open under CC0.
+- **Hosted API and MCP server (planned):** search, the law as it stood on any date, and change tracking, with every answer citing its source. For applications and AI agents. The dataset stays open under CC0. Interested? Write to [support@kanoonhq.in](mailto:support@kanoonhq.in).
 - **Labour and employment compliance:** a structured layer over labour law, Central and State: obligations, deadlines, filings, penalties, and to whom each applies.
 
 The full plan is in [`PROCUREMENT_PLAN.md`](https://github.com/kanoonhq/open-laws/blob/main/PROCUREMENT_PLAN.md).
